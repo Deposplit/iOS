@@ -245,8 +245,9 @@ nothing but the author's own Xcode. Written from Windows, where there is no Swif
 all, it would have been compiled by nothing whatsoever.
 
 CI targets `generic/platform=iOS Simulator` where the command above targets the device. The
-target uses automatic signing with no `DEVELOPMENT_TEAM`, so a device build asks for a team CI
-cannot supply, while a simulator build signs nothing and compiles the same Swift.
+target uses automatic signing with Squeng AG's team (`DEVELOPMENT_TEAM = 2R4VM7C354`), and CI
+has neither that team's certificates nor an Apple Account to fetch them with, so a device build
+cannot be signed there, while a simulator build signs nothing and compiles the same Swift.
 
 > **On Windows there may be no Swift toolchain at all.** Check with `Get-Command swift`
 > before assuming iOS changes can be verified locally — a previous note claiming Swift was

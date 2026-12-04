@@ -118,10 +118,10 @@ and their German from `Deposplit/InfoPlist.xcstrings`.
 
 `.github/workflows/test.yml` runs on GitHub's macOS 26 image on every push, on pull requests
 targeting `main`, and weekly. It runs `swift test` against the `hexagon` package, then builds the
-app target for `generic/platform=iOS Simulator`. The build targets the Simulator because the
-target uses automatic signing with no `DEVELOPMENT_TEAM`, so a device build would ask for a team
-CI cannot supply. It compiles the app without running it, since there is no app-target test
-suite. Dependabot updates pinned action SHAs weekly.
+app target for `generic/platform=iOS Simulator`. The build targets the Simulator because a
+device build has to be signed for the target's team, Squeng AG's, and CI has neither its
+certificates nor an account to fetch them with. It compiles the app without running it, since
+there is no app-target test suite. Dependabot updates pinned action SHAs weekly.
 
 `.github/workflows/codeql.yml` runs CodeQL code scanning on the Swift and on the workflows, on
 pushes and pull requests to `main` and weekly. It is CodeQL's *advanced setup*, because the

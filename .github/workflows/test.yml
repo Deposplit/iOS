@@ -40,9 +40,9 @@ jobs:
       # never been compiled at all.
       #
       # Simulator rather than device, which is where this differs from the command in
-      # CLAUDE.md: the target uses automatic signing with no DEVELOPMENT_TEAM, so a device
-      # build asks for a team CI has no way to supply. A simulator build signs nothing and
-      # compiles the same Swift, which is the whole question being asked here.
+      # CLAUDE.md: a device build has to be signed for the target's team, Squeng AG's, and CI
+      # has neither its certificates nor an account to fetch them with. A simulator build signs
+      # nothing and compiles the same Swift, which is the whole question being asked here.
       #
       # Build rather than test: there is no app-target test suite, and `xcodebuild test` would
       # have to sign an xctest bundle.
