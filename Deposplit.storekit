@@ -9,12 +9,12 @@
       "internalID" : "1A2B3C4D",
       "localizations" : [
         {
-          "description" : "Split as many secrets as you like, and route them through a relay you run yourself.",
+          "description" : "As many secrets as you like, and a relay of your own.",
           "displayName" : "Deposplit Premium",
           "locale" : "en_US"
         },
         {
-          "description" : "Teile beliebig viele Geheimnisse und leite sie über ein Relay, das du selbst betreibst.",
+          "description" : "Beliebig viele Geheimnisse und ein eigenes Relais.",
           "displayName" : "Deposplit Premium",
           "locale" : "de_DE"
         }
