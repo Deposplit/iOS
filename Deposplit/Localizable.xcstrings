@@ -286,6 +286,16 @@
         }
       }
     },
+    "About Deposplit" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Über Deposplit"
+          }
+        }
+      }
+    },
     "Add Contact" : {
       "localizations" : {
         "de" : {
@@ -1152,6 +1162,16 @@
         }
       }
     },
+    "Imprint" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impressum"
+          }
+        }
+      }
+    },
     "Integrity confirmed — every fetched share agrees." : {
       "localizations" : {
         "de" : {
@@ -1646,6 +1666,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Premium ist auf diesem Gerät freigeschaltet."
+          }
+        }
+      }
+    },
+    "Privacy Policy" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datenschutzerklärung"
           }
         }
       }
@@ -2186,6 +2216,16 @@
         }
       }
     },
+    "Support" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Support"
+          }
+        }
+      }
+    },
     "Tab" : {
       "localizations" : {
         "de" : {
@@ -2202,6 +2242,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Melden, wenn jemand wartet?"
+          }
+        }
+      }
+    },
+    "Terms of Service" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nutzungsbedingungen"
           }
         }
       }

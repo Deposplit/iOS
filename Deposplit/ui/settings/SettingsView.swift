@@ -162,6 +162,16 @@ struct SettingsView: View {
                 } footer: {
                     Text("Generates a brand-new keypair for this device and automatically notifies all your contacts. Requests still pending with someone else at this moment may become unreachable afterward — best to let those settle first. This cannot be undone.")
                 }
+                // Each label is the title of the page it opens, in either language, so the app and
+                // the site name it alike. The browser asks for the phone's language.
+                Section {
+                    Link("Support", destination: Website.support)
+                    Link("Privacy Policy", destination: Website.privacyPolicy)
+                    Link("Terms of Service", destination: Website.termsOfService)
+                    Link("Imprint", destination: Website.imprint)
+                } header: {
+                    Text("About Deposplit")
+                }
             }
             .confirmationDialog(
                 "Regenerate your identity?",
