@@ -15,3 +15,13 @@ Deposplit.xcodeproj/project.xcworkspace/xcshareddata/WorkspaceSettings.xcsetting
 # Swift Package Manager (legacy — this repo previously contained an SPM package)
 .build/
 .swiftpm/
+
+# Signing material, which belongs in an encrypted backup and in CI's secrets, never in git: the
+# App Store Connect API key, certificates and provisioning profiles
+*.p8
+*.p12
+*.mobileprovision
+
+# Archives and exported builds, which belong in Xcode's Organizer and on the App Store
+*.xcarchive
+*.ipa

@@ -116,12 +116,14 @@ and their German from `Deposplit/InfoPlist.xcstrings`.
 
 ## Continuous integration
 
-`.github/workflows/test.yml` runs on GitHub's macOS 26 image on every push, on pull requests
-targeting `main`, and weekly. It runs `swift test` against the `hexagon` package, then builds the
+`.github/workflows/test.yml` runs on every push, on pull requests targeting `main`, and weekly.
+On GitHub's macOS 26 image, it runs `swift test` against the `hexagon` package, then builds the
 app target for `generic/platform=iOS Simulator`. The build targets the Simulator because a
 device build has to be signed for the target's team, Squeng AG's, and CI has neither its
 certificates nor an account to fetch them with. It compiles the app without running it, since
-there is no app-target test suite. Dependabot updates pinned action SHAs weekly.
+there is no app-target test suite. A second job lints the workflows with
+[zizmor](https://docs.zizmor.sh), and fails on any finding. Dependabot updates pinned action SHAs
+weekly, once a release is a week old.
 
 `.github/workflows/codeql.yml` runs CodeQL code scanning on the Swift and on the workflows, on
 pushes and pull requests to `main` and weekly. It is CodeQL's *advanced setup*, because the
