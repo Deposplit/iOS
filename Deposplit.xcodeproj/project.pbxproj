@@ -347,6 +347,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Deposplit uses the camera to scan contact QR codes.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "Deposplit uses Face ID to confirm it's you before reconstructing a secret.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Deposplit uses the local network to reach a relay on it, such as one you run yourself.";
@@ -385,6 +386,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Deposplit uses the camera to scan contact QR codes.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "Deposplit uses Face ID to confirm it's you before reconstructing a secret.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Deposplit uses the local network to reach a relay on it, such as one you run yourself.";
