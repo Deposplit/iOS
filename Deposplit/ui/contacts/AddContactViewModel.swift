@@ -25,12 +25,12 @@ final class AddContactViewModel {
     func save() -> Bool {
         guard !pseudonym.trimmingCharacters(in: .whitespaces).isEmpty
             else { error = String(localized: "Pseudonym is required."); return false }
-        guard let verifyKey = Data(base64URLEncoded: verifyKeyInput.trimmingCharacters(in: .whitespaces)),
-              verifyKey.count == 32
-            else { error = String(localized: "Invalid verify key (expected 32 bytes, base64url)."); return false }
-        guard let encKey = Data(base64URLEncoded: encKeyInput.trimmingCharacters(in: .whitespaces)),
-              encKey.count == 32
-            else { error = String(localized: "Invalid encryption key (expected 32 bytes, base64url)."); return false }
+        guard let verifyKey = Data(base64URLEncoded: verifyKeyInput.trimmingCharacters(in: .whitespacesAndNewlines)),
+              verifyKey.count == CipherSuite.current.verifyKeyLength
+            else { error = String(localized: "Invalid verify key (wrong length, or not base64url)."); return false }
+        guard let encKey = Data(base64URLEncoded: encKeyInput.trimmingCharacters(in: .whitespacesAndNewlines)),
+              encKey.count == CipherSuite.current.encKeyLength
+            else { error = String(localized: "Invalid encryption key (wrong length, or not base64url)."); return false }
         let trimmedRelay = relayBaseUrlInput.trimmingCharacters(in: .whitespaces)
         guard trimmedRelay.isEmpty || RelayBaseUrl.parse(trimmedRelay) != nil
             else { error = String(localized: "The relay must be an address starting with http:// or https://."); return false }

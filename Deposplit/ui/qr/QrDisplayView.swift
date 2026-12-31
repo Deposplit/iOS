@@ -12,12 +12,9 @@ struct QrDisplayView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 24) {
-                if let image = viewModel.qrImage {
-                    Image(uiImage: image)
-                        .interpolation(.none)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(maxWidth: 300, maxHeight: 300)
+                if !viewModel.frames.isEmpty {
+                    LoopingQrCode(frames: viewModel.frames)
+                        .frame(maxWidth: 400, maxHeight: 400)
                         .padding()
                         .background(.white, in: RoundedRectangle(cornerRadius: 16))
                         .shadow(radius: 4)
@@ -28,7 +25,7 @@ struct QrDisplayView: View {
                 if !viewModel.pseudonym.isEmpty {
                     Text(viewModel.pseudonym).font(.title2.weight(.semibold))
                 }
-                Text("Let contacts scan this code to add you.")
+                Text("This code keeps changing. Let contacts scan it until every part is read.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -43,5 +40,21 @@ struct QrDisplayView: View {
             }
             .onAppear { viewModel.generate() }
         }
+    }
+}
+
+private struct LoopingQrCode: View {
+    let frames: [UIImage]
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: QrFrames.frameDuration)) { context in
+            let step = Int(context.date.timeIntervalSinceReferenceDate / QrFrames.frameDuration)
+            Image(uiImage: frames[step % frames.count])
+                .interpolation(.none)
+                .resizable()
+                .scaledToFit()
+        }
+        .accessibilityElement()
+        .accessibilityLabel("My QR Code")
     }
 }

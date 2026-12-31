@@ -24,14 +24,7 @@ struct QrScanView: View {
                     )
                     .ignoresSafeArea()
                     .overlay(alignment: .bottom) {
-                        if let error = viewModel.error {
-                            Text(error)
-                                .font(.caption)
-                                .foregroundStyle(.white)
-                                .padding(8)
-                                .background(.red, in: RoundedRectangle(cornerRadius: 8))
-                                .padding()
-                        }
+                        QrScanStatus(error: viewModel.error, progress: viewModel.progress)
                     }
                 } else {
                     ContentUnavailableView("Camera unavailable",
@@ -57,8 +50,11 @@ struct QrScanView: View {
 final class QrScanViewModel {
     var hasScanned = false
     var error: String?
+    var progress: QrScanProgress?
     var didSave = false
 
+    private var collector = QrFrameCollector()
+    private var wasRefused = false
     private let contactManagement: any ContactManagement
 
     init(contactManagement: any ContactManagement) {
@@ -67,10 +63,26 @@ final class QrScanViewModel {
 
     func handleScan(_ string: String) {
         guard !hasScanned else { return }
+        switch collector.accept(string) {
+        case .notAFrame:
+            error = String(localized: "Not a valid Deposplit QR code.")
+        case .collecting(let collected, let count):
+            progress = QrScanProgress(collected: collected, count: count)
+            // What was wrong with a code read in full stays on screen: that same code keeps looping.
+            if !wasRefused { error = nil }
+        case .complete(let json):
+            progress = nil
+            error = nil
+            handlePayload(json)
+            wasRefused = !hasScanned
+        }
+    }
+
+    private func handlePayload(_ json: String) {
         // No version gate: `v` stays at 1 permanently (pre-launch, never decodes an old shape —
         // see QrPayload.swift). A payload missing a required field like cipherSuite
         // already fails to decode on its own; checking `v` would add nothing.
-        guard let payload = QrPayload.decode(string) else {
+        guard let payload = QrPayload.decode(json) else {
             error = String(localized: "Not a valid Deposplit QR code.")
             return
         }
@@ -101,6 +113,35 @@ final class QrScanViewModel {
     }
 }
 
+/// How many parts of the other device's looping code have been read.
+struct QrScanProgress: Equatable {
+    let collected: Int
+    let count: Int
+}
+
+/// What the scanner has to say, over the bottom of the camera picture.
+struct QrScanStatus: View {
+    let error: String?
+    let progress: QrScanProgress?
+
+    var body: some View {
+        if let error {
+            Text(error)
+                .font(.caption)
+                .foregroundStyle(.white)
+                .padding(8)
+                .background(.red, in: RoundedRectangle(cornerRadius: 8))
+                .padding()
+        } else if let progress {
+            Text("\(progress.collected) of \(progress.count) parts read")
+                .font(.body.monospacedDigit())
+                .padding(12)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
+                .padding()
+        }
+    }
+}
+
 struct DataScannerRepresentable: UIViewControllerRepresentable {
     let onScan: (String) -> Void
 
@@ -123,7 +164,17 @@ struct DataScannerRepresentable: UIViewControllerRepresentable {
         init(onScan: @escaping (String) -> Void) { self.onScan = onScan }
 
         func dataScanner(_ dataScanner: DataScannerViewController, didAdd addedItems: [RecognizedItem], allItems: [RecognizedItem]) {
-            for item in addedItems {
+            report(addedItems)
+        }
+
+        /// The other device's code changes in place, which the scanner may take for the same item with
+        /// new contents rather than for a new item.
+        func dataScanner(_ dataScanner: DataScannerViewController, didUpdate updatedItems: [RecognizedItem], allItems: [RecognizedItem]) {
+            report(updatedItems)
+        }
+
+        private func report(_ items: [RecognizedItem]) {
+            for item in items {
                 if case let .barcode(barcode) = item, let string = barcode.payloadStringValue {
                     onScan(string)
                 }

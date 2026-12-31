@@ -5,23 +5,22 @@ import CryptoKit
 
 // Cross-platform interop vector for PayloadCanonical.forOpen's byte construction — mirrors the
 // existing hand-derived SSS test vectors (ShamirTest.kt / ShamirSecretSharingTests.swift).
-// Ed25519 sign/verify interop across BouncyCastle/CryptoKit is already proven via the
-// transport-auth signature; what this vector
-// actually exercises is the *canonical byte construction* itself — a field-order or encoding
-// slip on any one platform would silently produce a different signature than the other three even
-// though each platform's own sign/verify round-trips fine internally.
+// ML-DSA-65 sign/verify interop across BouncyCastle/CryptoKit is proven by verifying the signatures
+// in BouncyCastleVectors.swift; what this vector actually exercises is the *canonical byte
+// construction* itself — a field-order or encoding slip on any one platform would silently produce a
+// different signature than the other three even though each platform's own sign/verify round-trips
+// fine internally.
 //
 // Identical fixed inputs, keypair, and expected outputs are checked into
 // deposplit.com/hexagons/relay/src/test/scala/value_objects/PayloadCanonicalVectorTests.scala,
 // deposplit.com/hexagons/phon/src/test/scala/value_objects/svo/PayloadCanonicalVectorTests.scala
 // and Android/hexagon/src/test/kotlin/com/deposplit/value_objects/PayloadCanonicalVectorTest.kt.
-// All four must produce byte-identical canonical bytes and the same signature for the same
-// 32-byte private key seed.
+// All four must produce byte-identical canonical bytes, and the three on BouncyCastle the same
+// signature for the same 32-byte private key seed.
 
 // Private key seed: bytes 0x00..0x1f. Not a real identity — a fixed, reproducible fixture.
 private let privateKeySeed = Data((0..<32).map { UInt8($0) })
-private let expectedPublicKeyBase64Url = "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg"
-private let expectedSignatureBase64Url = "9E9otlaDVTPp1kcFbjfffN9ycBws7kuU1LaIMmBZQQ8ydtiLIJB8y_zptry8J1M9CN2OdoRiJazdY_nKFiJuBQ"
+private let expectedPublicKeySha256 = "d666806e11cee19a7c989f7445f90dd419cf4d2d51db8c0fdb4c0f0a542238c9"
 
 private let fixtureSecretId = UUID(uuidString: "11111111-1111-1111-1111-111111111111")!
 private let fixtureRecipientKey = Data(repeating: 0x02, count: 32)
@@ -38,18 +37,8 @@ private let fixtureK = 2
 private let fixtureN = 3
 private let fixtureMimeType = MimeType("text/plain")
 
-private func base64URLDecode(_ string: String) -> Data {
-    var s = string.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
-    let rem = s.count % 4
-    if rem > 0 { s += String(repeating: "=", count: 4 - rem) }
-    return Data(base64Encoded: s)!
-}
-
-private func base64URLEncode(_ data: Data) -> String {
-    data.base64EncodedString()
-        .replacingOccurrences(of: "+", with: "-")
-        .replacingOccurrences(of: "/", with: "_")
-        .replacingOccurrences(of: "=", with: "")
+private func fixedPrivateKey() throws -> MLDSA65.PrivateKey {
+    try MLDSA65.PrivateKey(seedRepresentation: privateKeySeed, publicKey: nil)
 }
 
 @Test func forOpenProducesTheFixedCanonicalBytes() {
@@ -62,8 +51,8 @@ private func base64URLEncode(_ data: Data) -> String {
     #expect(String(data: canon, encoding: .utf8) == expected)
 }
 
-// NOTE: CryptoKit uses hedged (randomized) Ed25519 for fault-attack resistance — signature bytes
-// differ from BouncyCastle's deterministic RFC 8032 output even for the same seed and message.
+// NOTE: CryptoKit signs hedged (randomized) for fault-attack resistance — signature bytes differ from
+// the deterministic ones BouncyCastle made for these vectors, even for the same seed and message.
 // Cross-library sign byte-identity therefore cannot be checked here. Instead: (a) the canonical
 // bytes test above confirms field-order/encoding is identical on all platforms; (b) the
 // verification test below confirms CryptoKit accepts a BouncyCastle-produced signature;
@@ -74,8 +63,9 @@ private func base64URLEncode(_ data: Data) -> String {
         sealedLabel: fixtureSealedLabel, secretCreatedAt: fixtureSecretCreatedAt, ciphertext: fixtureCiphertext,
         k: fixtureK, n: fixtureN, mimeType: fixtureMimeType
     )
-    let privateKey = try Curve25519.Signing.PrivateKey(rawRepresentation: privateKeySeed)
-    #expect(base64URLEncode(privateKey.publicKey.rawRepresentation) == expectedPublicKeyBase64Url)
+    let privateKey = try fixedPrivateKey()
+    let digest = SHA256.hash(data: privateKey.publicKey.rawRepresentation)
+    #expect(digest.map { String(format: "%02x", $0) }.joined() == expectedPublicKeySha256)
 
     let signature = try privateKey.signature(for: canon)
     #expect(privateKey.publicKey.isValidSignature(signature, for: canon))
@@ -87,16 +77,13 @@ private func base64URLEncode(_ data: Data) -> String {
         sealedLabel: fixtureSealedLabel, secretCreatedAt: fixtureSecretCreatedAt, ciphertext: fixtureCiphertext,
         k: fixtureK, n: fixtureN, mimeType: fixtureMimeType
     )
-    let publicKey = try Curve25519.Signing.PublicKey(rawRepresentation: base64URLDecode(expectedPublicKeyBase64Url))
-    let signature = base64URLDecode(expectedSignatureBase64Url)
-    #expect(publicKey.isValidSignature(signature, for: canon))
+    let publicKey = try fixedPrivateKey().publicKey
+    #expect(publicKey.isValidSignature(vectorOpenSignature, for: canon))
 }
 
 // ---------------------------------------------------------------------------
 // forOpen for a withdrawal — every optional field absent, so four trailing empty lines.
 // ---------------------------------------------------------------------------
-
-private let expectedWithdrawalSignatureBase64Url = "1WwboKOifAfmm5c851r1hX3CGjjPWidRM5yox7K5MgGx1_XKgMV23TXDBTJIud4Ob2fMLziTrqih3hsEMDyKAQ"
 
 private func withdrawalCanonical() -> Data {
     PayloadCanonical.forOpen(
@@ -111,9 +98,8 @@ private func withdrawalCanonical() -> Data {
 }
 
 @Test func theFixedWithdrawalSignatureVerifiesAgainstTheFixedPublicKey() throws {
-    let publicKey = try Curve25519.Signing.PublicKey(rawRepresentation: base64URLDecode(expectedPublicKeyBase64Url))
-    let signature = base64URLDecode(expectedWithdrawalSignatureBase64Url)
-    #expect(publicKey.isValidSignature(signature, for: withdrawalCanonical()))
+    let publicKey = try fixedPrivateKey().publicKey
+    #expect(publicKey.isValidSignature(vectorWithdrawalSignature, for: withdrawalCanonical()))
 }
 
 // ---------------------------------------------------------------------------
@@ -129,19 +115,17 @@ private let fixtureRotationRecipientKey = Data(repeating: 0x03, count: 32)
 private let fixtureNewVerifyKey = Data(repeating: 0x04, count: 32)
 private let fixtureNewEncKey = Data(repeating: 0x05, count: 32)
 private let fixtureNewCipherSuite = CipherSuite.current
-private let expectedRotationSignatureBase64Url = "EH45bL4chGQALZ6J9IDhfUAtPNovGHmqlJvF6HBKa8sqkF3SU1NhMGWmSTGM87isxdHIxoQCHFITplmzN1zeDg"
 
 @Test func forRotationProducesTheFixedCanonicalBytes() {
     let canon = PayloadCanonical.forRotation(recipientKey: fixtureRotationRecipientKey, newVerifyKey: fixtureNewVerifyKey, newEncKey: fixtureNewEncKey, newCipherSuite: fixtureNewCipherSuite)
-    let expected = "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM\nBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ\nBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU\ned25519+x25519-v1"
+    let expected = "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM\nBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ\nBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU\nmldsa65+xwing-v1"
     #expect(String(data: canon, encoding: .utf8) == expected)
 }
 
 @Test func theFixedRotationSignatureVerifiesAgainstTheFixedPublicKey() throws {
     let canon = PayloadCanonical.forRotation(recipientKey: fixtureRotationRecipientKey, newVerifyKey: fixtureNewVerifyKey, newEncKey: fixtureNewEncKey, newCipherSuite: fixtureNewCipherSuite)
-    let publicKey = try Curve25519.Signing.PublicKey(rawRepresentation: base64URLDecode(expectedPublicKeyBase64Url))
-    let signature = base64URLDecode(expectedRotationSignatureBase64Url)
-    #expect(publicKey.isValidSignature(signature, for: canon))
+    let publicKey = try fixedPrivateKey().publicKey
+    #expect(publicKey.isValidSignature(vectorRotationSignature, for: canon))
 }
 
 // ---------------------------------------------------------------------------
@@ -160,7 +144,6 @@ private let fixtureHeartbeatSecretIds = [
 ]
 // 2026-01-02T03:04:05.678Z — appended as a 4th line, with milliseconds that are not zero.
 private let fixtureHeartbeatEmittedAt = Date(timeIntervalSince1970: 1767323045.678)
-private let expectedHeartbeatSignatureBase64Url = "KP2laDBXpS-Bp_3MzghlBsGjKKxWetsdDnzgbygTNu-A7-g9Dl4vvrsy3hnuOccsGHMTdxJtbGWKwDWuJweXBw"
 
 @Test func forHeartbeatProducesTheFixedCanonicalBytesSortedRegardlessOfInputOrder() {
     let canon = PayloadCanonical.forHeartbeat(ownerKey: fixtureHeartbeatOwnerKey, secretIds: fixtureHeartbeatSecretIds, optedOut: false, emittedAt: fixtureHeartbeatEmittedAt)
@@ -170,7 +153,6 @@ private let expectedHeartbeatSignatureBase64Url = "KP2laDBXpS-Bp_3MzghlBsGjKKxWe
 
 @Test func theFixedHeartbeatSignatureVerifiesAgainstTheFixedPublicKey() throws {
     let canon = PayloadCanonical.forHeartbeat(ownerKey: fixtureHeartbeatOwnerKey, secretIds: fixtureHeartbeatSecretIds, optedOut: false, emittedAt: fixtureHeartbeatEmittedAt)
-    let publicKey = try Curve25519.Signing.PublicKey(rawRepresentation: base64URLDecode(expectedPublicKeyBase64Url))
-    let signature = base64URLDecode(expectedHeartbeatSignatureBase64Url)
-    #expect(publicKey.isValidSignature(signature, for: canon))
+    let publicKey = try fixedPrivateKey().publicKey
+    #expect(publicKey.isValidSignature(vectorHeartbeatSignature, for: canon))
 }

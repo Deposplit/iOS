@@ -77,6 +77,24 @@ private func newIdentity() throws -> IdentityService {
     #expect(!bob.verify(message, signature: sig, publicKey: bob.verifyKey!))
 }
 
+@Test func signingTheSameMessageTwiceGivesTwoSignaturesAndBothVerify() throws {
+    let alice = try newIdentity()
+    let message = Data("hello deposplit".utf8)
+    let first = try alice.sign(message)
+    let second = try alice.sign(message)
+    #expect(first != second)
+    #expect(alice.verify(message, signature: first, publicKey: alice.verifyKey!))
+    #expect(alice.verify(message, signature: second, publicKey: alice.verifyKey!))
+}
+
+@Test func aGeneratedIdentityHasTheCurrentSuitesKeyLengthsAndSeedsForPrivateKeys() throws {
+    let material = try newIdentity().generateNewKeyPair()
+    #expect(material.verifyKey.count == CipherSuite.current.verifyKeyLength)
+    #expect(material.encKey.count == CipherSuite.current.encKeyLength)
+    #expect(material.signKey.count == 32)
+    #expect(material.decKey.count == 32)
+}
+
 // -------------------------------------------------------------------------
 // generateNewKeyPair() / activateKeyPair() — the identity-regeneration trigger
 // -------------------------------------------------------------------------
@@ -85,7 +103,7 @@ private func newIdentity() throws -> IdentityService {
     let alice = try newIdentity()
     let originalVerifyKey = alice.verifyKey!
     let originalEncKey = alice.encKey!
-    let candidate = alice.generateNewKeyPair()
+    let candidate = try alice.generateNewKeyPair()
     #expect(candidate.verifyKey != originalVerifyKey)
     #expect(candidate.encKey != originalEncKey)
     // Unpersisted — the live identity hasn't moved.
@@ -95,7 +113,7 @@ private func newIdentity() throws -> IdentityService {
 
 @Test func activateKeyPairPersistsTheNewKeysAndPreservesThePseudonym() throws {
     let alice = try newIdentity()
-    let candidate = alice.generateNewKeyPair()
+    let candidate = try alice.generateNewKeyPair()
     try alice.activateKeyPair(candidate)
     #expect(alice.verifyKey! == candidate.verifyKey)
     #expect(alice.encKey! == candidate.encKey)
@@ -151,15 +169,15 @@ private func newIdentity() throws -> IdentityService {
     #expect(throws: (any Error).self) { try alice.decrypt(sealed) }
 }
 
-@Test func aBoxIsTheTagTheEncapsulatedKeyAndTheCiphertextWithAFreshEphemeralKeyEachTime() throws {
+@Test func aBoxIsTheTagTheEncapsulatedKeyAndTheCiphertextWithAFreshEncapsulationEachTime() throws {
     let alice = try newIdentity()
     let bob = try newIdentity()
     let plaintext = Data("shhh".utf8)
     let first = try alice.encrypt(plaintext, recipientEncKey: bob.encKey!)
     let second = try alice.encrypt(plaintext, recipientEncKey: bob.encKey!)
 
-    #expect(first.count == 1 + 32 + plaintext.count + 16)
-    #expect(first.dropFirst().prefix(32) != second.dropFirst().prefix(32))
+    #expect(first.count == 1 + 1120 + plaintext.count + 16)
+    #expect(first.dropFirst().prefix(1120) != second.dropFirst().prefix(1120))
 }
 
 @Test func registeringAFreshIdentityDropsTheRetainedKey() throws {
@@ -181,7 +199,7 @@ private func newIdentity() throws -> IdentityService {
 @Test func signAfterActivateKeyPairVerifiesAgainstTheNewKeyNotTheOld() throws {
     let alice = try newIdentity()
     let oldVerifyKey = alice.verifyKey!
-    let candidate = alice.generateNewKeyPair()
+    let candidate = try alice.generateNewKeyPair()
     try alice.activateKeyPair(candidate)
     let message = Data("post-rotation message".utf8)
     let sig = try alice.sign(message)
@@ -219,6 +237,17 @@ private func newIdentity() throws -> IdentityService {
         Issue.record("expected TransportSuiteError.unsupported")
     } catch TransportSuiteError.unsupported(let tag) {
         #expect(tag == 0xFF)
+    }
+}
+
+@Test func decryptThrowsUnsupportedForABoxOfTheRetiredX25519Construction() throws {
+    let bob = try newIdentity()
+    let retired = Data([0x02]) + Data(repeating: 0x01, count: 32 + 4 + 16)
+    do {
+        _ = try bob.decrypt(retired)
+        Issue.record("expected TransportSuiteError.unsupported")
+    } catch TransportSuiteError.unsupported(let tag) {
+        #expect(tag == 0x02)
     }
 }
 
@@ -261,56 +290,38 @@ private func newIdentity() throws -> IdentityService {
 }
 
 // -------------------------------------------------------------------------
-// Cross-platform box vectors — the same four boxes, sealed once by CryptoKit and once by
-// BouncyCastle to one fixed recipient key, are opened by iOS, Android and phon alike. HPKE draws a
-// fresh ephemeral key per box, so a box cannot be reproduced byte for byte; what each platform
-// proves is that it opens what the other library sealed. Identical fixtures are checked into
-// Android's IdentityServiceVerifyTest.kt and phon's IdentityServiceVerifyTests.scala.
+// Cross-platform box vectors — the same two boxes, sealed once by BouncyCastle to one fixed recipient
+// key, are opened by iOS, Android and phon alike. HPKE encapsulates afresh for every box, so a box
+// cannot be reproduced byte for byte; what this proves is that CryptoKit opens what BouncyCastle
+// sealed. Identical fixtures are checked into Android's IdentityServiceVerifyTest.kt and phon's
+// IdentityServiceVerifyTests.scala; the boxes themselves are in BouncyCastleVectors.swift.
 // -------------------------------------------------------------------------
 
 private let vectorRecipientDecKey = Data((0x20...0x3f).map { UInt8($0) })
-private let vectorRecipientEncKey = Data(hex: "358072d6365880d1aeea329adf9121383851ed21a28e3b75e965d0d2cd166254")
-private let cryptoKitShareBox = Data(hex: "028645dabe9fc9135324fc4b60c60d562a5b91cbba3a4e7767363138c411154465cfaff103793c5427240d1c797a5c7f3019b453158117d32c409c073aa86d828ce754b2")
-private let cryptoKitLabelBox = Data(hex: "02182112460138f7f6314a553918a4f46d85148ccd8a7ab322c0cb2eb34ac97f528f0673b03dac84898ee14fbc6cff3c2318acb1fe4ef3d036a797f294ce8cef4274")
-private let bouncyCastleShareBox = Data(hex: "02b09f312abb31cbf78fc7c41f3912006d25d966d2be78a376bd388cdd30e685446a75dadf1450dade7e955dd6879fa1e9fd1aa7e62e721912fa5bcec7854e7397b80767")
-private let bouncyCastleLabelBox = Data(hex: "02e859635cccd28e42b3f26bfacdf98db69242fd81c5faa67dec62de46714b270f48bdce7f66c707226e73396b84cb1d9fa4e5b9cf7b008df9fed2163a14f8be83fc")
+private let vectorRecipientEncKeySha256 = "a1f324bc0701f1234fbba7b11901023b3644f3bb8c6eb4ee4368d7e859eb6228"
+
+private func vectorRecipientEncKey() throws -> Data {
+    try XWingMLKEM768X25519.PrivateKey(seedRepresentation: vectorRecipientDecKey, publicKey: nil)
+        .publicKey.rawRepresentation
+}
 
 private func vectorRecipient() throws -> IdentityService {
     let recipient = try newIdentity()
-    let current = recipient.generateNewKeyPair()
+    let current = try recipient.generateNewKeyPair()
     try recipient.activateKeyPair(KeyPairMaterial(
         verifyKey: current.verifyKey, signKey: current.signKey,
-        encKey: vectorRecipientEncKey, decKey: vectorRecipientDecKey
+        encKey: vectorRecipientEncKey(), decKey: vectorRecipientDecKey
     ))
     return recipient
 }
 
 @Test func theFixedRecipientKeyDerivesTheFixedPublicKey() throws {
-    let key = try Curve25519.KeyAgreement.PrivateKey(rawRepresentation: vectorRecipientDecKey)
-    #expect(key.publicKey.rawRepresentation == vectorRecipientEncKey)
-}
-
-@Test func theCryptoKitVectorBoxesOpen() throws {
-    let recipient = try vectorRecipient()
-    #expect(try recipient.decrypt(cryptoKitShareBox) == Data("a share of a secret".utf8))
-    #expect(try recipient.openLabel(cryptoKitLabelBox) == "Bitcoin seed 🔑")
+    let digest = SHA256.hash(data: try vectorRecipientEncKey())
+    #expect(digest.map { String(format: "%02x", $0) }.joined() == vectorRecipientEncKeySha256)
 }
 
 @Test func theBouncyCastleVectorBoxesOpen() throws {
     let recipient = try vectorRecipient()
-    #expect(try recipient.decrypt(bouncyCastleShareBox) == Data("a share of a secret".utf8))
-    #expect(try recipient.openLabel(bouncyCastleLabelBox) == "Bitcoin seed 🔑")
-}
-
-private extension Data {
-    init(hex: String) {
-        var bytes: [UInt8] = []
-        var index = hex.startIndex
-        while index < hex.endIndex {
-            let next = hex.index(index, offsetBy: 2)
-            bytes.append(UInt8(hex[index..<next], radix: 16)!)
-            index = next
-        }
-        self.init(bytes)
-    }
+    #expect(try recipient.decrypt(vectorBouncyCastleShareBox) == Data("a share of a secret".utf8))
+    #expect(try recipient.openLabel(vectorBouncyCastleLabelBox) == "Bitcoin seed 🔑")
 }

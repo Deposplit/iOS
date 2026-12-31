@@ -4,7 +4,7 @@ public struct HeldShare: Identifiable, Equatable {
     public let id: UUID
     public let secretId: UUID
     public let label: String
-    // The sender's stable local contact id — not their Ed25519 key — so this record survives a
+    // The sender's stable local contact id — not their verify key — so this record survives a
     // sender key rotation/recovery.
     public let contactId: UUID
     // Denormalized snapshot of the sender's pseudonym at pickup time, so a share from a

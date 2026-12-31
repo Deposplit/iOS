@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "hexagon",
-    platforms: [.iOS("26.4"), .macOS("15.0")],
+    platforms: [.iOS("26.4"), .macOS("26.0")],
     products: [
         .library(name: "hexagon", targets: ["hexagon"]),
     ],

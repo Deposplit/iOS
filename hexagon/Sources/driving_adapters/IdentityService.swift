@@ -21,12 +21,8 @@ public final class IdentityService: Identity, ShareEncryption {
             // locked from empty, so reading the optional public keys ahead of them would report a
             // merely locked device as `.keysLost` — and `.keysLost` is what offers to mint a
             // replacement identity over a working one.
-            let derivedVerifyKey = try Curve25519.Signing.PrivateKey(
-                rawRepresentation: identityStore.signKey()
-            ).publicKey.rawRepresentation
-            let derivedEncKey = try Curve25519.KeyAgreement.PrivateKey(
-                rawRepresentation: identityStore.decKey()
-            ).publicKey.rawRepresentation
+            let derivedVerifyKey = try Self.signingKey(identityStore.signKey()).publicKey.rawRepresentation
+            let derivedEncKey = try Self.agreementKey(identityStore.decKey()).publicKey.rawRepresentation
             guard let storedVerifyKey = identityStore.verifyKey, let storedEncKey = identityStore.encKey else {
                 return .keysLost
             }
@@ -43,7 +39,7 @@ public final class IdentityService: Identity, ShareEncryption {
     public var encKey: Data? { identityStore.encKey }
 
     public func register(pseudonym: String) throws {
-        let material = Self.generateKeyPairMaterial()
+        let material = try Self.generateKeyPairMaterial()
         try identityStore.save(
             pseudonym: pseudonym,
             verifyKey: material.verifyKey,
@@ -53,8 +49,8 @@ public final class IdentityService: Identity, ShareEncryption {
         )
     }
 
-    public func generateNewKeyPair() -> KeyPairMaterial {
-        Self.generateKeyPairMaterial()
+    public func generateNewKeyPair() throws -> KeyPairMaterial {
+        try Self.generateKeyPairMaterial()
     }
 
     public func activateKeyPair(_ keyPair: KeyPairMaterial) throws {
@@ -66,25 +62,33 @@ public final class IdentityService: Identity, ShareEncryption {
         )
     }
 
-    private static func generateKeyPairMaterial() -> KeyPairMaterial {
-        let signingKeyPair = Curve25519.Signing.PrivateKey()
-        let agreementKeyPair = Curve25519.KeyAgreement.PrivateKey()
+    private static func generateKeyPairMaterial() throws -> KeyPairMaterial {
+        let signingKeyPair = try MLDSA65.PrivateKey()
+        let agreementKeyPair = try XWingMLKEM768X25519.PrivateKey()
         return KeyPairMaterial(
             verifyKey: signingKeyPair.publicKey.rawRepresentation,
-            signKey: signingKeyPair.rawRepresentation,
+            signKey: signingKeyPair.seedRepresentation,
             encKey: agreementKeyPair.publicKey.rawRepresentation,
-            decKey: agreementKeyPair.rawRepresentation
+            decKey: agreementKeyPair.seedRepresentation
         )
     }
 
+    /// Both private keys are kept as the 32-byte seed they were generated from, which is far smaller
+    /// than the expanded key and the one form BouncyCastle reads too.
+    private static func signingKey(_ signKey: Data) throws -> MLDSA65.PrivateKey {
+        try MLDSA65.PrivateKey(seedRepresentation: signKey, publicKey: nil)
+    }
+
+    private static func agreementKey(_ decKey: Data) throws -> XWingMLKEM768X25519.PrivateKey {
+        try XWingMLKEM768X25519.PrivateKey(seedRepresentation: decKey, publicKey: nil)
+    }
+
     public func sign(_ message: Data) throws -> Data {
-        let rawKey = try identityStore.signKey()
-        let key = try Curve25519.Signing.PrivateKey(rawRepresentation: rawKey)
-        return try key.signature(for: message)
+        try Self.signingKey(identityStore.signKey()).signature(for: message)
     }
 
     public func verify(_ message: Data, signature: Data, publicKey: Data) -> Bool {
-        guard let key = try? Curve25519.Signing.PublicKey(rawRepresentation: publicKey) else { return false }
+        guard let key = try? MLDSA65.PublicKey(rawRepresentation: publicKey) else { return false }
         return key.isValidSignature(signature, for: message)
     }
 
@@ -106,8 +110,8 @@ public final class IdentityService: Identity, ShareEncryption {
     /// Sealing involves no key of this device's own: HPKE draws a fresh ephemeral key for every
     /// box and discards it once the box is sealed, so not even this device can open what it sealed.
     private static func seal(_ plaintext: Data, recipientEncKey: Data, info: Data) throws -> Data {
-        let recipientKey = try Curve25519.KeyAgreement.PublicKey(rawRepresentation: recipientEncKey)
-        var sender = try HPKE.Sender(recipientKey: recipientKey, ciphersuite: .Curve25519_SHA256_ChachaPoly, info: info)
+        let recipientKey = try XWingMLKEM768X25519.PublicKey(rawRepresentation: recipientEncKey)
+        var sender = try HPKE.Sender(recipientKey: recipientKey, ciphersuite: ciphersuite, info: info)
         let ciphertext = try sender.seal(plaintext)
         return Data([TransportSuite.current.rawValue]) + sender.encapsulatedKey + ciphertext
     }
@@ -126,7 +130,7 @@ public final class IdentityService: Identity, ShareEncryption {
             throw TransportSuiteError.unsupported(tag: box.first ?? 0)
         }
         switch suite {
-        case .hpkeX25519Sha256ChaCha20Poly1305:
+        case .hpkeXWingSha256ChaCha20Poly1305:
             break
         }
         do {
@@ -146,15 +150,21 @@ public final class IdentityService: Identity, ShareEncryption {
         guard body.count >= encapsulatedKeyBytes else { throw CryptoKitError.incorrectParameterSize }
         let encapsulatedKey = Data(body.prefix(encapsulatedKeyBytes))
         let ciphertext = Data(body.dropFirst(encapsulatedKeyBytes))
-        let privateKey = try Curve25519.KeyAgreement.PrivateKey(rawRepresentation: decKey)
         var recipient = try HPKE.Recipient(
-            privateKey: privateKey, ciphersuite: .Curve25519_SHA256_ChachaPoly, info: info, encapsulatedKey: encapsulatedKey
+            privateKey: agreementKey(decKey), ciphersuite: ciphersuite, info: info, encapsulatedKey: encapsulatedKey
         )
         return try recipient.open(ciphertext)
     }
 
-    /// DHKEM(X25519)'s encapsulated key: the ephemeral public key, 32 bytes.
-    private static let encapsulatedKeyBytes = 32
+    /// X-Wing's encapsulated key: an ML-KEM-768 ciphertext of 1,088 bytes, then an ephemeral X25519
+    /// public key of 32.
+    private static let encapsulatedKeyBytes = 1120
+
+    /// Spelled out because CryptoKit's only predefined X-Wing suite uses AES-256-GCM, and Android and
+    /// phon seal with ChaCha20-Poly1305 too.
+    private static let ciphersuite = HPKE.Ciphersuite(
+        kem: .XWingMLKEM768X25519, kdf: .HKDF_SHA256, aead: .chaChaPoly
+    )
     private static let shareInfo = Data("deposplit-share".utf8)
     /// HPKE info of its own, so a sealed label can never be opened as a sealed share.
     private static let labelInfo = Data("deposplit-label".utf8)

@@ -1,6 +1,6 @@
 import Foundation
 
-/// A freshly generated Ed25519 + X25519 keypair, not yet persisted as this device's identity —
+/// A freshly generated ML-DSA-65 + X-Wing keypair, not yet persisted as this device's identity —
 /// see the "regenerate my own identity" trigger. Kept separate from `IdentityStore.save`'s
 /// parameters so a caller can push a signed rotation notice (proving continuity from the *old*
 /// key) before activating the new one.

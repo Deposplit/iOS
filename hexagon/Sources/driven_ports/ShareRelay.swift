@@ -25,7 +25,7 @@ public protocol ShareRelay: AnyObject {
     // client-side HTTP-calling port, so no equivalent split is needed here.
 
     /// Pushes a signed rotation notice to one contact. `signature` must verify against the
-    /// caller's own current Ed25519 key (the relay's `oldVerifyKey`) over
+    /// caller's own current verify key (the relay's `oldVerifyKey`) over
     /// `PayloadCanonical.forRotation`.
     func pushRotation(recipientKey: Data, newVerifyKey: Data, newEncKey: Data, newCipherSuite: CipherSuite, signature: Data) async throws
     /// Rotation notices addressed to this device.
@@ -38,7 +38,7 @@ public protocol ShareRelay: AnyObject {
 
     /// Pushes (upserts) a signed heartbeat for one owner, replacing any unread heartbeat this
     /// device sent to that owner. `signature` must verify against the caller's own current
-    /// Ed25519 key (the relay's `holderKey`) over `PayloadCanonical.forHeartbeat`, `emittedAt`
+    /// verify key (the relay's `holderKey`) over `PayloadCanonical.forHeartbeat`, `emittedAt`
     /// included.
     func pushHeartbeat(ownerKey: Data, secretIds: [UUID], optedOut: Bool, emittedAt: Date, signature: Data) async throws
     /// The unread heartbeat (or opt-out) from each holder addressed to this device.

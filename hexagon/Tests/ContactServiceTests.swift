@@ -44,7 +44,7 @@ private final class InMemoryContactRepositoryForContactServiceTest: ContactRepos
 private func makeContact() -> Contact {
     Contact(
         id: UUID(), pseudonym: "bob",
-        verifyKey: Data(repeating: 0x01, count: 32), encKey: Data(repeating: 0x02, count: 32),
+        verifyKey: Data(repeating: 0x01, count: 1952), encKey: Data(repeating: 0x02, count: 1216),
         verificationLevel: .veryHigh, verifiedAt: Date.distantPast, addedAt: Date.distantPast
     )
 }
@@ -57,16 +57,16 @@ private func makeContact() -> Contact {
     let svc = ContactService(contactRepository: repo, identityStore: identityStoreForContacts, relinkRepository: InMemoryContactRelinkRepositoryForTests())
     let original = makeContact()
     repo.save(original)
-    let newEd = Data(repeating: 0x03, count: 32)
-    let newX = Data(repeating: 0x04, count: 32)
+    let newVerifyKey = Data(repeating: 0x03, count: 1952)
+    let newEncKey = Data(repeating: 0x04, count: 1216)
 
-    try svc.updateContact(contactId: original.id, verifyKey: newEd, encKey: newX, newCipherSuite: nil, verificationLevel: .low)
+    try svc.updateContact(contactId: original.id, verifyKey: newVerifyKey, encKey: newEncKey, newCipherSuite: nil, verificationLevel: .low)
 
     let updated = repo.getById(original.id)
     #expect(updated?.id == original.id)
     #expect(updated?.pseudonym == original.pseudonym)
-    #expect(updated?.verifyKey == newEd)
-    #expect(updated?.encKey == newX)
+    #expect(updated?.verifyKey == newVerifyKey)
+    #expect(updated?.encKey == newEncKey)
     #expect(updated?.verificationLevel == .low)
 }
 
@@ -77,7 +77,7 @@ private func makeContact() -> Contact {
     repo.save(original)
 
     do {
-        try svc.updateContact(contactId: original.id, verifyKey: Data(repeating: 0x03, count: 32), encKey: nil, newCipherSuite: nil, verificationLevel: nil)
+        try svc.updateContact(contactId: original.id, verifyKey: Data(repeating: 0x03, count: 1952), encKey: nil, newCipherSuite: nil, verificationLevel: nil)
         Issue.record("expected ContactError.levelRequiredOnKeyChange")
     } catch ContactError.levelRequiredOnKeyChange {
         // expected
@@ -136,7 +136,7 @@ private func makeContact() -> Contact {
     let svc = ContactService(contactRepository: repo, identityStore: identityStoreForContacts, relinkRepository: InMemoryContactRelinkRepositoryForTests())
 
     do {
-        try svc.addFromQr(pseudonym: "eve", verifyKey: Data(repeating: 0x01, count: 16), encKey: Data(repeating: 0x02, count: 32), cipherSuite: .current, verificationLevel: .veryHigh, relayBaseUrl: nil, nickname: nil)
+        try svc.addFromQr(pseudonym: "eve", verifyKey: Data(repeating: 0x01, count: 16), encKey: Data(repeating: 0x02, count: 1216), cipherSuite: .current, verificationLevel: .veryHigh, relayBaseUrl: nil, nickname: nil)
         Issue.record("expected ContactError.invalidKeySize")
     } catch ContactError.invalidKeySize {
         // expected
@@ -147,7 +147,7 @@ private func makeContact() -> Contact {
     let repo = InMemoryContactRepositoryForContactServiceTest()
     let svc = ContactService(contactRepository: repo, identityStore: identityStoreForContacts, relinkRepository: InMemoryContactRelinkRepositoryForTests())
 
-    try svc.addFromQr(pseudonym: "eve", verifyKey: Data(repeating: 0x01, count: 32), encKey: Data(repeating: 0x02, count: 32), cipherSuite: .current, verificationLevel: .veryHigh, relayBaseUrl: nil, nickname: nil)
+    try svc.addFromQr(pseudonym: "eve", verifyKey: Data(repeating: 0x01, count: 1952), encKey: Data(repeating: 0x02, count: 1216), cipherSuite: .current, verificationLevel: .veryHigh, relayBaseUrl: nil, nickname: nil)
 
     #expect(repo.getAll().first?.cipherSuite == .current)
 }
@@ -218,8 +218,8 @@ private func makeContact() -> Contact {
     let repo = InMemoryContactRepositoryForContactServiceTest()
     let svc = ContactService(contactRepository: repo, identityStore: identityStoreForContacts, relinkRepository: InMemoryContactRelinkRepositoryForTests())
 
-    try svc.addManually(pseudonym: "bob", verifyKey: Data(repeating: 0x01, count: 32), encKey: Data(repeating: 0x02, count: 32), verificationLevel: .low, relayBaseUrl: nil, nickname: "  Bobby  ")
-    try svc.addFromQr(pseudonym: "carol", verifyKey: Data(repeating: 0x03, count: 32), encKey: Data(repeating: 0x04, count: 32), cipherSuite: .current, verificationLevel: .veryHigh, relayBaseUrl: nil, nickname: "   ")
+    try svc.addManually(pseudonym: "bob", verifyKey: Data(repeating: 0x01, count: 1952), encKey: Data(repeating: 0x02, count: 1216), verificationLevel: .low, relayBaseUrl: nil, nickname: "  Bobby  ")
+    try svc.addFromQr(pseudonym: "carol", verifyKey: Data(repeating: 0x03, count: 1952), encKey: Data(repeating: 0x04, count: 1216), cipherSuite: .current, verificationLevel: .veryHigh, relayBaseUrl: nil, nickname: "   ")
 
     let contacts = repo.getAll()
     #expect(contacts.first { $0.pseudonym == "bob" }?.nickname == "Bobby")
@@ -230,7 +230,7 @@ private func makeContact() -> Contact {
     let repo = InMemoryContactRepositoryForContactServiceTest()
     let svc = ContactService(contactRepository: repo, identityStore: identityStoreForContacts, relinkRepository: InMemoryContactRelinkRepositoryForTests())
 
-    try svc.addManually(pseudonym: "bob", verifyKey: Data(repeating: 0x01, count: 32), encKey: Data(repeating: 0x02, count: 32), verificationLevel: .low, relayBaseUrl: nil, nickname: nil)
+    try svc.addManually(pseudonym: "bob", verifyKey: Data(repeating: 0x01, count: 1952), encKey: Data(repeating: 0x02, count: 1216), verificationLevel: .low, relayBaseUrl: nil, nickname: nil)
 
     #expect(repo.getAll().first?.nickname == nil)
 }
@@ -244,7 +244,7 @@ private func makeContact() -> Contact {
     let repo = InMemoryContactRepositoryForContactServiceTest()
     let svc = ContactService(contactRepository: repo, identityStore: identityStoreForContacts, relinkRepository: InMemoryContactRelinkRepositoryForTests())
 
-    try svc.addManually(pseudonym: "bob", verifyKey: Data(repeating: 0x01, count: 32), encKey: Data(repeating: 0x02, count: 32), verificationLevel: .low, relayBaseUrl: "https://relay.example", nickname: nil)
+    try svc.addManually(pseudonym: "bob", verifyKey: Data(repeating: 0x01, count: 1952), encKey: Data(repeating: 0x02, count: 1216), verificationLevel: .low, relayBaseUrl: "https://relay.example", nickname: nil)
 
     #expect(repo.getAll().first?.relayBaseUrl == "https://relay.example")
 }
@@ -256,7 +256,7 @@ private func makeContact() -> Contact {
     let repo = InMemoryContactRepositoryForContactServiceTest()
     let svc = ContactService(contactRepository: repo, identityStore: identityStoreForContacts, relinkRepository: InMemoryContactRelinkRepositoryForTests())
 
-    try svc.addFromQr(pseudonym: "bob", verifyKey: Data(repeating: 0x01, count: 32), encKey: Data(repeating: 0x02, count: 32), cipherSuite: .current, verificationLevel: .veryHigh, relayBaseUrl: "https://relay.example", nickname: nil)
+    try svc.addFromQr(pseudonym: "bob", verifyKey: Data(repeating: 0x01, count: 1952), encKey: Data(repeating: 0x02, count: 1216), cipherSuite: .current, verificationLevel: .veryHigh, relayBaseUrl: "https://relay.example", nickname: nil)
 
     #expect(repo.getAll().first?.relayBaseUrl == "https://relay.example")
 }
@@ -268,10 +268,10 @@ private func makeContact() -> Contact {
     let svc = ContactService(contactRepository: repo, identityStore: identityStoreForContacts, relinkRepository: InMemoryContactRelinkRepositoryForTests())
 
     #expect(throws: ContactError.invalidRelayBaseUrl) {
-        try svc.addManually(pseudonym: "bob", verifyKey: Data(repeating: 0x01, count: 32), encKey: Data(repeating: 0x02, count: 32), verificationLevel: .low, relayBaseUrl: "172.22.114.13:9000", nickname: nil)
+        try svc.addManually(pseudonym: "bob", verifyKey: Data(repeating: 0x01, count: 1952), encKey: Data(repeating: 0x02, count: 1216), verificationLevel: .low, relayBaseUrl: "172.22.114.13:9000", nickname: nil)
     }
     #expect(throws: ContactError.invalidRelayBaseUrl) {
-        try svc.addFromQr(pseudonym: "carol", verifyKey: Data(repeating: 0x03, count: 32), encKey: Data(repeating: 0x04, count: 32), cipherSuite: .current, verificationLevel: .veryHigh, relayBaseUrl: "file:///etc/hosts", nickname: nil)
+        try svc.addFromQr(pseudonym: "carol", verifyKey: Data(repeating: 0x03, count: 1952), encKey: Data(repeating: 0x04, count: 1216), cipherSuite: .current, verificationLevel: .veryHigh, relayBaseUrl: "file:///etc/hosts", nickname: nil)
     }
     #expect(repo.getAll().isEmpty)
 }
@@ -280,8 +280,8 @@ private func makeContact() -> Contact {
     let repo = InMemoryContactRepositoryForContactServiceTest()
     let svc = ContactService(contactRepository: repo, identityStore: identityStoreForContacts, relinkRepository: InMemoryContactRelinkRepositoryForTests())
 
-    try svc.addManually(pseudonym: "bob", verifyKey: Data(repeating: 0x01, count: 32), encKey: Data(repeating: 0x02, count: 32), verificationLevel: .low, relayBaseUrl: " https://relay.example/ ", nickname: nil)
-    try svc.addFromQr(pseudonym: "carol", verifyKey: Data(repeating: 0x03, count: 32), encKey: Data(repeating: 0x04, count: 32), cipherSuite: .current, verificationLevel: .veryHigh, relayBaseUrl: "http://172.22.114.13:9000/", nickname: nil)
+    try svc.addManually(pseudonym: "bob", verifyKey: Data(repeating: 0x01, count: 1952), encKey: Data(repeating: 0x02, count: 1216), verificationLevel: .low, relayBaseUrl: " https://relay.example/ ", nickname: nil)
+    try svc.addFromQr(pseudonym: "carol", verifyKey: Data(repeating: 0x03, count: 1952), encKey: Data(repeating: 0x04, count: 1216), cipherSuite: .current, verificationLevel: .veryHigh, relayBaseUrl: "http://172.22.114.13:9000/", nickname: nil)
 
     #expect(repo.getAll().map(\.relayBaseUrl) == ["https://relay.example", "http://172.22.114.13:9000"])
 }
@@ -309,7 +309,7 @@ private func awaitingSetup(
 private func contactAdded(_ at: Date) -> Contact {
     Contact(
         id: UUID(), pseudonym: "bob",
-        verifyKey: Data(repeating: 0x01, count: 32), encKey: Data(repeating: 0x02, count: 32),
+        verifyKey: Data(repeating: 0x01, count: 1952), encKey: Data(repeating: 0x02, count: 1216),
         verificationLevel: .veryHigh, verifiedAt: at, addedAt: at
     )
 }

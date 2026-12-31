@@ -256,6 +256,16 @@
         }
       }
     },
+    "%lld of %lld parts read" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld von %2$lld Teilen gelesen"
+          }
+        }
+      }
+    },
     "%lld of the %lld needed have handed their piece back" : {
       "localizations" : {
         "de" : {
@@ -1182,12 +1192,12 @@
         }
       }
     },
-    "Invalid encryption key (expected 32 bytes, base64url)." : {
+    "Invalid encryption key (wrong length, or not base64url)." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ungültiger Verschlüsselungsschlüssel (32 Bytes erwartet, base64url)."
+            "value" : "Ungültiger Verschlüsselungsschlüssel (falsche Länge oder nicht base64url)."
           }
         }
       }
@@ -1202,12 +1212,12 @@
         }
       }
     },
-    "Invalid verify key (expected 32 bytes, base64url)." : {
+    "Invalid verify key (wrong length, or not base64url)." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ungültiger Verifizierungsschlüssel (32 Bytes erwartet, base64url)."
+            "value" : "Ungültiger Verifizierungsschlüssel (falsche Länge oder nicht base64url)."
           }
         }
       }
@@ -1258,16 +1268,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bezeichnung nicht verfügbar"
-          }
-        }
-      }
-    },
-    "Let contacts scan this code to add you." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lassen Sie Kontakte diesen Code scannen, um Sie hinzuzufügen."
           }
         }
       }
@@ -2328,6 +2328,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dieses Telefon hat alles wiederhergestellt ausser Ihren Schlüsseln. Ihr altes Telefon hat sie so verwahrt, dass sie sich nicht kopieren lassen — dieses Gerät kann daher weder als Sie signieren noch entschlüsseln."
+          }
+        }
+      }
+    },
+    "This code keeps changing. Let contacts scan it until every part is read." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Code wechselt laufend. Lassen Sie ihn von Kontakten scannen, bis alle Teile gelesen sind."
           }
         }
       }

@@ -14,26 +14,26 @@ public protocol Identity {
     /// put across a rotation — see `IdentityStore.identityCreatedAt`. Nil on a device registered
     /// before this was recorded.
     var identityCreatedAt: Date? { get }
-    /// Ed25519 public key — 32 raw bytes, or nil when this device's keys are gone or cannot be
+    /// ML-DSA-65 public key — 1,952 raw bytes, or nil when this device's keys are gone or cannot be
     /// read. An ordinary state on a phone restored from a backup, whose files came across without
     /// the keys, so optional rather than throwing — the same reasoning as `previousDecKey()`.
     /// Callers wanting the fuller answer, gone versus merely locked, ask `integrity`.
     var verifyKey: Data? { get }
-    /// X25519 public key — 32 raw bytes, or nil. See `verifyKey`.
+    /// X-Wing public key — 1,216 raw bytes, or nil. See `verifyKey`.
     var encKey: Data? { get }
-    /// Signs `message` with the Ed25519 private key. Returns the 64-byte signature.
+    /// Signs `message` with this device's private key. Returns the 3,309-byte signature.
     func sign(_ message: Data) throws -> Data
 
-    /// Verifies an Ed25519 `signature` over `message` against `publicKey` (someone else's, not
+    /// Verifies a `signature` over `message` against `publicKey` (someone else's, not
     /// this identity's own). Used to independently re-verify the senderSignature/
     /// recipientSignature that ride with a ShareRequest row — see `PayloadCanonical`.
     func verify(_ message: Data, signature: Data, publicKey: Data) -> Bool
 
-    /// Generates a fresh Ed25519 + X25519 keypair without touching storage. The caller
+    /// Generates a fresh ML-DSA-65 + X-Wing keypair without touching storage. The caller
     /// (see `ShareManagement.regenerateIdentity`) is expected to push a rotation notice signed by
     /// the *current* (soon-to-be-old) identity before calling `activateKeyPair`, proving
     /// continuity of key control to every contact.
-    func generateNewKeyPair() -> KeyPairMaterial
+    func generateNewKeyPair() throws -> KeyPairMaterial
 
     /// Persists `keyPair` as this device's identity, preserving the existing pseudonym.
     /// After this call, `sign`/`verifyKey`/`encKey` all reflect the new keys.

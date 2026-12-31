@@ -8,9 +8,9 @@ design is documented in the hub repository.
 Deposplit splits a secret into *n* shares using Shamir's Secret Sharing, gives each to a
 contact, and reconstructs it from any *k*. Fewer than *k* shares reveal nothing.
 
-Identity is a keypair, not an account: an Ed25519 pair for authenticating to the relay and
-an X25519 pair for encryption, both generated at first launch. Contacts exchange public keys
-out of band — a QR code in person — never through a server. The relay stores and forwards
+Identity is a keypair, not an account: an ML-DSA-65 pair for authenticating to the relay and
+an X-Wing pair for encryption, both post-quantum and generated at first launch. Contacts
+exchange public keys out of band — a QR code in person — never through a server. The relay stores and forwards
 opaque ciphertext and cannot decrypt anything or learn who anybody is. Holders decrypt their
 share at pickup and keep the **plaintext** locally, re-encrypting fresh to the requester's
 *current* key at retrieval; that is what lets social recovery work after key loss. Retrieval
@@ -30,7 +30,7 @@ Open work is tracked in the hub's
 
 - Xcode 26+, Swift 6, `swift-tools-version: 6.0`
 - Deployment target **iOS 26.4** (`IPHONEOS_DEPLOYMENT_TARGET`); the package also declares
-  macOS 15.0 so the domain can be tested off-device. Do not lower either.
+  macOS 26.0 so the domain can be tested off-device. Do not lower either.
 - **SwiftUI only.** No storyboards, and no UIKit beyond a `UIViewRepresentable` or
   `UIViewControllerRepresentable` where there is genuinely no SwiftUI equivalent. There are two:
   the QR scanner, and `VerbatimTextEditor` for the secret, because `TextEditor` cannot turn off
@@ -79,24 +79,26 @@ placed under `Deposplit/` is compiled automatically.** Adding an adapter or a vi
 
 ## Platform decisions worth preserving
 
-- **Private keys live in the Keychain**, not the Secure Enclave. The Enclave only handles
-  P256, and Deposplit needs Curve25519 — so software Keychain it is:
+- **Private keys live in the Keychain**, not the Secure Enclave. The Enclave has
+  ML-DSA-65 but no X-Wing, so `decKey` could not live there — software Keychain it is:
   `kSecClassGenericPassword`, service `com.deposplit.Deposplit`, accessibility
-  `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`.
+  `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`. What is stored is the 32-byte seed of each key
+  (`seedRepresentation`), not the expanded key.
 - **Account strings**: `verify.public`, `enc.public`, `sign.private`, `dec.private`, plus
   `dec.private.previous` — the key-agreement key displaced by the last rotation, kept one
   generation so a share sealed before the rotation can still be opened at pickup. The
   pseudonym and the `registered` flag live in `UserDefaults`, not the Keychain.
-- **Every box is CryptoKit's HPKE**, base mode with `.Curve25519_SHA256_ChachaPoly`:
-  `HPKE.Sender(recipientKey:ciphersuite:info:)` seals under a fresh ephemeral key that is discarded
-  afterwards, so only the recipient's `HPKE.Recipient` opens it — never the device that sealed it.
+- **Every box is CryptoKit's HPKE**, base mode with X-Wing, HKDF-SHA256 and ChaCha20-Poly1305,
+  a combination `IdentityService` spells out because CryptoKit predefines X-Wing only with AES-GCM:
+  `HPKE.Sender(recipientKey:ciphersuite:info:)` seals with a fresh encapsulation that the sender
+  cannot undo, so only the recipient's `HPKE.Recipient` opens it — never the device that sealed it.
   The `info` is `"deposplit-share"` for shares and `"deposplit-label"` for labels, so a label box
   and a share box never share a key. Opening needs only this device's own `decKey`.
-- **Box wire format is `suiteTag(1) || enc(32) || ciphertext+tag`** — the suite tag (`0x02`), then
+- **Box wire format is `suiteTag(1) || enc(1120) || ciphertext+tag`** — the suite tag (`0x03`), then
   `sender.encapsulatedKey`, then what `sender.seal` returns. The leading tag is easy to forget
   when hand-checking bytes.
 - **Request signing**: `CryptoKit.SHA256.hash(data:)` for the body hash, `key.signature(for:)`
-  for Ed25519.
+  for ML-DSA-65.
 - **`SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`** is set in build settings, so all types are
   `@MainActor` by default. Async network calls suspend rather than block, and the CPU-bound
   work here (QR generation, secret sharing) is fast enough to stay on the main actor.
@@ -113,6 +115,10 @@ placed under `Deposplit/` is compiled automatically.** Adding an adapter or a vi
 - QR scanning uses **`DataScannerViewController`** (VisionKit). Its representable wrapper is
   deliberately `internal` rather than `private`. QR generation uses CoreImage and is
   synchronous and MainActor-safe.
+- **My QR code is a loop of codes.** `QrFrames` in the hexagon splits the payload and collects the
+  frames, because the app target has no tests. Android and phon split it into the very same frames.
+  The scanner listens to `didUpdate` as well as `didAdd`, since a code that changes in place may be
+  reported as the same item with new contents.
 - Catalog backup uses SwiftUI's **`.fileExporter` / `ShareLink` / `.fileImporter`** — the
   counterpart to Android's Storage Access Framework.
 - **One background task, `com.deposplit.custody-refresh`**, defined in `background/`. It is
@@ -218,7 +224,7 @@ not a development dependency.
 ```bash
 # from hexagon/ — no simulator needed; CI runs this
 swift build
-swift test                                  # 226 tests
+swift test                                  # 235 tests
 swift test --filter ShareServiceTests
 
 # from the repo root — the app target; CI builds it too, for the simulator (see below)
@@ -229,7 +235,7 @@ xcodebuild test -project Deposplit.xcodeproj -scheme Deposplit \
   -destination 'platform=iOS Simulator,name=iPhone 16'
 ```
 
-All tests live in `hexagon/Tests/` — a flat directory, eleven files. **There is no
+All tests live in `hexagon/Tests/` — a flat directory, thirteen files. **There is no
 app-target test directory**; do not go looking for one.
 
 > `xcodebuild test` fails on the development machine with a code-signing error on an

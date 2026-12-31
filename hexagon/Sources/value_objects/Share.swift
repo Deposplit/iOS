@@ -29,7 +29,7 @@ public struct ShareMetadata: Identifiable, Equatable, Hashable, Codable {
     public func hash(into hasher: inout Hasher) { hasher.combine(id) }
     public let id: UUID           // Deposit request ID
     public let secretId: UUID
-    // The holder's stable local contact id — not their Ed25519 key — so this record survives a
+    // The holder's stable local contact id — not their verify key — so this record survives a
     // holder key rotation/recovery.
     public let contactId: UUID
     // Last proof-of-custody observed for this holder: a relay-observed pickup/retrieve
@@ -65,9 +65,9 @@ public struct ShareRequest: Identifiable, Equatable {
     public let k: Int?
     public let n: Int?
     public let mimeType: MimeType?
-    /// Ed25519 signature over `PayloadCanonical.forOpen` — see that type for what's signed.
+    /// Signature over `PayloadCanonical.forOpen` — see that type for what's signed.
     public let senderSignature: Data
-    /// Ed25519 signature over `PayloadCanonical.forRespond`; nil while pending.
+    /// Signature over `PayloadCanonical.forRespond`; nil while pending.
     public let recipientSignature: Data?
 
     public init(

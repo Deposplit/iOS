@@ -44,7 +44,7 @@ public protocol ContactManagement {
     func renameContact(contactId: UUID, nickname: String?) throws
     func deleteContact(contactId: UUID) throws
 
-    /// Marks a specific Ed25519 key as compromised for this contact — the local,
+    /// Marks a specific verify key as compromised for this contact — the local,
     /// socially-anchored side of stolen-key revocation. `verifyKey` defaults to the contact's
     /// *current* key when nil (the common case: "I just learned this contact's current key is
     /// stolen"). Once flagged, a signed rotation notice claiming continuity from that key is

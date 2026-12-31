@@ -34,10 +34,10 @@ import CryptoKit
 /// (a known contact, or a stranger), independent of the ShareService under test's own identity.
 private struct TestKeyPair {
     let publicKey: Data
-    private let privateKey: Curve25519.Signing.PrivateKey
+    private let privateKey: MLDSA65.PrivateKey
 
     init() {
-        privateKey = Curve25519.Signing.PrivateKey()
+        privateKey = try! MLDSA65.PrivateKey()
         publicKey = privateKey.publicKey.rawRepresentation
     }
 
@@ -306,7 +306,7 @@ private let strangerKeys = TestKeyPair()
 
 private let aliceContact = Contact(
     id: UUID(), pseudonym: "alice", verifyKey: aliceKeys.publicKey,
-    encKey: Data(repeating: 0x01, count: 32),
+    encKey: Data(repeating: 0x01, count: 1216),
     verificationLevel: .veryHigh, verifiedAt: nil, addedAt: Date()
 )
 
@@ -588,7 +588,7 @@ private final class TwoRelayResolver: ShareRelayResolver {
     let defaultUrl = "http://default.example:9000"
     let pinnedToDefault = Contact(
         id: UUID(), pseudonym: "alice", verifyKey: aliceKeys.publicKey,
-        encKey: Data(repeating: 0x01, count: 32),
+        encKey: Data(repeating: 0x01, count: 1216),
         verificationLevel: .veryHigh, verifiedAt: nil, addedAt: Date(),
         relayBaseUrl: defaultUrl
     )
@@ -687,7 +687,7 @@ private final class AliasingRelayResolver: ShareRelayResolver {
     let charlieKeys = TestKeyPair()
     let charlieContact = Contact(
         id: UUID(), pseudonym: "charlie", verifyKey: charlieKeys.publicKey,
-        encKey: Data(repeating: 0x02, count: 32),
+        encKey: Data(repeating: 0x02, count: 1216),
         verificationLevel: .veryHigh, verifiedAt: nil, addedAt: Date(),
         relayBaseUrl: byorUrl
     )
@@ -732,7 +732,7 @@ private final class AliasingRelayResolver: ShareRelayResolver {
     let charlieKeys = TestKeyPair()
     let charlieContact = Contact(
         id: UUID(), pseudonym: "charlie", verifyKey: charlieKeys.publicKey,
-        encKey: Data(repeating: 0x02, count: 32),
+        encKey: Data(repeating: 0x02, count: 1216),
         verificationLevel: .veryHigh, verifiedAt: nil, addedAt: Date(),
         relayBaseUrl: byorUrl
     )
@@ -779,7 +779,7 @@ private func makeTwoRelayService(defaultRelay: FakeShareRelay, byorRelay: FakeSh
     let charlieKeys = TestKeyPair()
     let charlieContact = Contact(
         id: UUID(), pseudonym: "charlie", verifyKey: charlieKeys.publicKey,
-        encKey: Data(repeating: 0x02, count: 32),
+        encKey: Data(repeating: 0x02, count: 1216),
         verificationLevel: .veryHigh, verifiedAt: nil, addedAt: Date(),
         relayBaseUrl: reportingByorUrl
     )
@@ -1084,8 +1084,8 @@ private func makeApprovedRecoveryMetadataRow(
 /// backing `oldVerifyKey` to build a forged notice.
 private func makeSignedRotation(
     oldVerifyKey: Data, recipientKey: Data,
-    newVerifyKey: Data = Data(repeating: 0x0a, count: 32),
-    newEncKey: Data = Data(repeating: 0x0b, count: 32),
+    newVerifyKey: Data = Data(repeating: 0x0a, count: 1952),
+    newEncKey: Data = Data(repeating: 0x0b, count: 1216),
     newCipherSuite: CipherSuite = .current,
     signer: TestKeyPair
 ) throws -> KeyRotation {
@@ -1097,18 +1097,18 @@ private func makeSignedRotation(
 @Test func pushRotationSignsWithTheCurrentIdentityAndPushesToTheContactsRelay() async throws {
     let relay = FakeShareRelay()
     let (svc, bob, _, _, _, _) = try makeService(relay: relay)
-    let newEd = Data(repeating: 0x08, count: 32)
-    let newX = Data(repeating: 0x09, count: 32)
+    let newVerifyKey = Data(repeating: 0x08, count: 1952)
+    let newEncKey = Data(repeating: 0x09, count: 1216)
 
-    try await svc.pushRotation(contactId: aliceContact.id, newVerifyKey: newEd, newEncKey: newX, newCipherSuite: .current)
+    try await svc.pushRotation(contactId: aliceContact.id, newVerifyKey: newVerifyKey, newEncKey: newEncKey, newCipherSuite: .current)
 
     #expect(relay.pushedRotations.count == 1)
     let pushed = relay.pushedRotations[0]
     #expect(pushed.recipientKey == aliceContact.verifyKey)
-    #expect(pushed.newVerifyKey == newEd)
-    #expect(pushed.newEncKey == newX)
+    #expect(pushed.newVerifyKey == newVerifyKey)
+    #expect(pushed.newEncKey == newEncKey)
     #expect(pushed.newCipherSuite == .current)
-    let canon = PayloadCanonical.forRotation(recipientKey: aliceContact.verifyKey, newVerifyKey: newEd, newEncKey: newX, newCipherSuite: .current)
+    let canon = PayloadCanonical.forRotation(recipientKey: aliceContact.verifyKey, newVerifyKey: newVerifyKey, newEncKey: newEncKey, newCipherSuite: .current)
     #expect(bob.verify(canon, signature: pushed.signature, publicKey: bob.verifyKey!))
 }
 
@@ -1117,7 +1117,7 @@ private func makeSignedRotation(
     let (svc, _, _, _, _, _) = try makeService(relay: relay)
 
     do {
-        try await svc.pushRotation(contactId: UUID(), newVerifyKey: Data(repeating: 0x01, count: 32), newEncKey: Data(repeating: 0x02, count: 32), newCipherSuite: .current)
+        try await svc.pushRotation(contactId: UUID(), newVerifyKey: Data(repeating: 0x01, count: 1952), newEncKey: Data(repeating: 0x02, count: 1216), newCipherSuite: .current)
         Issue.record("expected ShareServiceError.contactNotFound")
     } catch ShareServiceError.contactNotFound {
         // expected
@@ -1128,17 +1128,17 @@ private func makeSignedRotation(
     let relay = FakeShareRelay()
     // aliceContact starts at .veryHigh.
     let (svc, bob, _, contactRepo, _, _) = try makeService(relay: relay)
-    let newEd = Data(repeating: 0x0c, count: 32)
-    let newX = Data(repeating: 0x0d, count: 32)
-    let notice = try makeSignedRotation(oldVerifyKey: aliceKeys.publicKey, recipientKey: bob.verifyKey!, newVerifyKey: newEd, newEncKey: newX, signer: aliceKeys)
+    let newVerifyKey = Data(repeating: 0x0c, count: 1952)
+    let newEncKey = Data(repeating: 0x0d, count: 1216)
+    let notice = try makeSignedRotation(oldVerifyKey: aliceKeys.publicKey, recipientKey: bob.verifyKey!, newVerifyKey: newVerifyKey, newEncKey: newEncKey, signer: aliceKeys)
     relay.rotationsToReturn = [notice]
 
     try await svc.syncInbox()
 
     let updated = contactRepo.getById(aliceContact.id)
     #expect(updated?.id == aliceContact.id) // updated in place, contactId preserved
-    #expect(updated?.verifyKey == newEd)
-    #expect(updated?.encKey == newX)
+    #expect(updated?.verifyKey == newVerifyKey)
+    #expect(updated?.encKey == newEncKey)
     #expect(updated?.cipherSuite == .current) // threaded through from the notice
     #expect(updated?.verificationLevel == .low)
     #expect(relay.deletedRotationIds == [notice.id])
@@ -1149,7 +1149,7 @@ private func makeSignedRotation(
     let daveKeys = TestKeyPair()
     let daveContact = Contact(
         id: UUID(), pseudonym: "dave", verifyKey: daveKeys.publicKey,
-        encKey: Data(repeating: 0x04, count: 32),
+        encKey: Data(repeating: 0x04, count: 1216),
         verificationLevel: .veryLow, verifiedAt: nil, addedAt: Date()
     )
     let (svc, bob, _, contactRepo, _, _) = try makeService(relay: relay, contacts: [daveContact])
@@ -1237,7 +1237,7 @@ private func makeSignedRotation(
 /// signatures, so `senderSignature` is deliberately empty filler, not a genuine signature.
 private func makeDepositRow(id: UUID, secretId: UUID, recipientKey: Data, state: ShareRequestState) -> ShareRequest {
     ShareRequest(
-        id: id, secretId: secretId, senderKey: Data(repeating: 0x05, count: 32), recipientKey: recipientKey,
+        id: id, secretId: secretId, senderKey: Data(repeating: 0x05, count: 1952), recipientKey: recipientKey,
         sealedLabel: Data("test secret".utf8), secretCreatedAt: Date(), transactionType: .deposit, state: state,
         requestedAt: Date(), respondedAt: state == .pending ? nil : Date(),
         ciphertext: nil, k: 2, n: 3, senderSignature: Data(), recipientSignature: nil
@@ -1365,7 +1365,7 @@ private let charlieKeys = TestKeyPair()
 
 private let charlieContact = Contact(
     id: UUID(), pseudonym: "charlie", verifyKey: charlieKeys.publicKey,
-    encKey: Data(repeating: 0x01, count: 32),
+    encKey: Data(repeating: 0x01, count: 1216),
     verificationLevel: .veryHigh, verifiedAt: nil, addedAt: Date()
 )
 
@@ -1499,9 +1499,9 @@ private func makeDestroyingSecret(
         revokedVerifyKeys: [aliceKeys.publicKey]
     )
     let (svc, bob, _, contactRepo, _, conflictRepo) = try makeService(relay: relay, contacts: [revokedAliceContact])
-    let newEd = Data(repeating: 0x0e, count: 32)
-    let newX = Data(repeating: 0x0f, count: 32)
-    let notice = try makeSignedRotation(oldVerifyKey: aliceKeys.publicKey, recipientKey: bob.verifyKey!, newVerifyKey: newEd, newEncKey: newX, signer: aliceKeys)
+    let newVerifyKey = Data(repeating: 0x0e, count: 1952)
+    let newEncKey = Data(repeating: 0x0f, count: 1216)
+    let notice = try makeSignedRotation(oldVerifyKey: aliceKeys.publicKey, recipientKey: bob.verifyKey!, newVerifyKey: newVerifyKey, newEncKey: newEncKey, signer: aliceKeys)
     relay.rotationsToReturn = [notice]
 
     try await svc.syncInbox()
@@ -1514,8 +1514,8 @@ private func makeDestroyingSecret(
     let conflicts = try conflictRepo.getAll()
     #expect(conflicts.count == 1)
     #expect(conflicts.first?.contactId == revokedAliceContact.id)
-    #expect(conflicts.first?.newVerifyKey == newEd)
-    #expect(conflicts.first?.newEncKey == newX)
+    #expect(conflicts.first?.newVerifyKey == newVerifyKey)
+    #expect(conflicts.first?.newEncKey == newEncKey)
     // The relay notice is consumed either way — the local KeyConflict record is now the durable copy.
     #expect(relay.deletedRotationIds == [notice.id])
 }
@@ -1525,23 +1525,23 @@ private func makeDestroyingSecret(
     let contactWithUnrelatedRevocation = Contact(
         id: aliceContact.id, pseudonym: aliceContact.pseudonym, verifyKey: aliceContact.verifyKey,
         encKey: aliceContact.encKey, verificationLevel: .veryHigh, verifiedAt: nil, addedAt: Date(),
-        revokedVerifyKeys: [Data(repeating: 0x99, count: 32)] // some unrelated historical key, not this one
+        revokedVerifyKeys: [Data(repeating: 0x99, count: 1952)] // some unrelated historical key, not this one
     )
     let (svc, bob, _, contactRepo, _, conflictRepo) = try makeService(relay: relay, contacts: [contactWithUnrelatedRevocation])
-    let newEd = Data(repeating: 0x10, count: 32)
-    let notice = try makeSignedRotation(oldVerifyKey: aliceKeys.publicKey, recipientKey: bob.verifyKey!, newVerifyKey: newEd, signer: aliceKeys)
+    let newVerifyKey = Data(repeating: 0x10, count: 1952)
+    let notice = try makeSignedRotation(oldVerifyKey: aliceKeys.publicKey, recipientKey: bob.verifyKey!, newVerifyKey: newVerifyKey, signer: aliceKeys)
     relay.rotationsToReturn = [notice]
 
     try await svc.syncInbox()
 
-    #expect(contactRepo.getById(aliceContact.id)?.verifyKey == newEd)
+    #expect(contactRepo.getById(aliceContact.id)?.verifyKey == newVerifyKey)
     #expect(try conflictRepo.getAll().isEmpty)
 }
 
 @Test func listAndDismissKeyConflictRoundTrip() async throws {
     let relay = FakeShareRelay()
     let (svc, _, _, _, _, conflictRepo) = try makeService(relay: relay)
-    let conflict = KeyConflict(id: UUID(), contactId: aliceContact.id, oldVerifyKey: aliceKeys.publicKey, newVerifyKey: Data(repeating: 0x01, count: 32), newEncKey: Data(repeating: 0x02, count: 32), detectedAt: Date())
+    let conflict = KeyConflict(id: UUID(), contactId: aliceContact.id, oldVerifyKey: aliceKeys.publicKey, newVerifyKey: Data(repeating: 0x01, count: 1952), newEncKey: Data(repeating: 0x02, count: 1216), detectedAt: Date())
     try conflictRepo.save(conflict)
 
     #expect(try svc.listKeyConflicts() == [conflict])
@@ -1575,7 +1575,7 @@ private func makeDestroyingSecret(
     let svc = ContactService(contactRepository: repo, identityStore: identityStoreForContacts, relinkRepository: InMemoryContactRelinkRepositoryForTests())
     #expect(aliceContact.keyChangedAt == nil)
 
-    try svc.updateContact(contactId: aliceContact.id, verifyKey: Data(repeating: 0x03, count: 32), encKey: nil, newCipherSuite: nil, verificationLevel: .low)
+    try svc.updateContact(contactId: aliceContact.id, verifyKey: Data(repeating: 0x03, count: 1952), encKey: nil, newCipherSuite: nil, verificationLevel: .low)
 
     #expect(repo.getById(aliceContact.id)?.keyChangedAt != nil)
 }
@@ -1596,7 +1596,7 @@ private func approvedBy(_ row: ShareRequest, signer: TestKeyPair, answeredAt: Da
 
 private func makeRetrievalRow(secretId: UUID) -> ShareRequest {
     ShareRequest(
-        id: UUID(), secretId: secretId, senderKey: Data(repeating: 0x05, count: 32), recipientKey: aliceContact.verifyKey,
+        id: UUID(), secretId: secretId, senderKey: Data(repeating: 0x05, count: 1952), recipientKey: aliceContact.verifyKey,
         sealedLabel: Data("s".utf8), secretCreatedAt: Date(), transactionType: .retrieval, state: .pending,
         requestedAt: Date(), respondedAt: nil, ciphertext: Data([7]), k: nil, n: nil,
         senderSignature: Data(), recipientSignature: nil
@@ -1953,7 +1953,7 @@ private func makeHolderFixture(pseudonym: String) -> HolderFixture {
     let keys = TestKeyPair()
     let contact = Contact(
         id: UUID(), pseudonym: pseudonym, verifyKey: keys.publicKey,
-        encKey: Data(repeating: 0x09, count: 32),
+        encKey: Data(repeating: 0x09, count: 1216),
         verificationLevel: .veryHigh, verifiedAt: nil, addedAt: Date()
     )
     return HolderFixture(keys: keys, contact: contact)
@@ -2206,7 +2206,7 @@ private func makePendingRetrievalRow(secretId: UUID, recipientKey: Data) -> Shar
     let charlieKeys = TestKeyPair()
     let charlieContact = Contact(
         id: UUID(), pseudonym: "charlie", verifyKey: charlieKeys.publicKey,
-        encKey: Data(repeating: 0x02, count: 32),
+        encKey: Data(repeating: 0x02, count: 1216),
         verificationLevel: .veryHigh, verifiedAt: nil, addedAt: Date()
     )
     let (svc, bob, _, _, _, _) = try makeService(relay: relay, contacts: [aliceContact, charlieContact])
@@ -2261,7 +2261,7 @@ private func makePendingRetrievalRow(secretId: UUID, recipientKey: Data) -> Shar
     try aliceIdentity.register(pseudonym: "alice")
     let bobIdentity = IdentityService(identityStore: InMemoryIdentityStoreForShareServiceTest())
     try bobIdentity.register(pseudonym: "bob")
-    // Alice signs with the fixture keypair but agrees with her real X25519 key — the two keypairs
+    // Alice signs with the fixture keypair but agrees with her real encryption key — the two keypairs
     // are independent, exactly as they are in production.
     let alice = Contact(
         id: UUID(), pseudonym: "alice", verifyKey: aliceKeys.publicKey, encKey: aliceIdentity.encKey!,
@@ -2341,7 +2341,7 @@ private func makePendingRetrievalRow(secretId: UUID, recipientKey: Data) -> Shar
     let charlieKeys = TestKeyPair()
     let charlieContact = Contact(
         id: UUID(), pseudonym: "charlie", verifyKey: charlieKeys.publicKey,
-        encKey: Data(repeating: 0x02, count: 32),
+        encKey: Data(repeating: 0x02, count: 1216),
         verificationLevel: .veryHigh, verifiedAt: nil, addedAt: Date(),
         relayBaseUrl: byorUrl
     )
@@ -2442,7 +2442,7 @@ private func makePendingRetrievalRow(secretId: UUID, recipientKey: Data) -> Shar
     let holderKeys = TestKeyPair()
     let holderContact = Contact(
         id: UUID(), pseudonym: "holder", verifyKey: holderKeys.publicKey,
-        encKey: Data(repeating: 0x03, count: 32), verificationLevel: .veryHigh, verifiedAt: nil, addedAt: Date()
+        encKey: Data(repeating: 0x03, count: 1216), verificationLevel: .veryHigh, verifiedAt: nil, addedAt: Date()
     )
     let (svc, _, _, _, _, _) = try makeService(relay: relay, contacts: [aliceContact, holderContact])
     let secret = Data(repeating: 0x41, count: SecretLimits.maxSecretBytes)
@@ -2457,7 +2457,7 @@ private func makePendingRetrievalRow(secretId: UUID, recipientKey: Data) -> Shar
     let holderKeys = TestKeyPair()
     let holderContact = Contact(
         id: UUID(), pseudonym: "holder", verifyKey: holderKeys.publicKey,
-        encKey: Data(repeating: 0x03, count: 32), verificationLevel: .veryHigh, verifiedAt: nil, addedAt: Date()
+        encKey: Data(repeating: 0x03, count: 1216), verificationLevel: .veryHigh, verifiedAt: nil, addedAt: Date()
     )
     let (svc, _, _, _, _, _) = try makeService(relay: relay, contacts: [aliceContact, holderContact])
     let secret = Data(repeating: 0x41, count: SecretLimits.maxSecretBytes + 1)
@@ -2492,7 +2492,7 @@ private func makePendingRetrievalRow(secretId: UUID, recipientKey: Data) -> Shar
     let holderKeys = TestKeyPair()
     let holderContact = Contact(
         id: UUID(), pseudonym: "holder", verifyKey: holderKeys.publicKey,
-        encKey: Data(repeating: 0x03, count: 32), verificationLevel: .veryHigh, verifiedAt: nil, addedAt: Date()
+        encKey: Data(repeating: 0x03, count: 1216), verificationLevel: .veryHigh, verifiedAt: nil, addedAt: Date()
     )
     let (svc, _, _, _, _, _) = try makeService(relay: relay, contacts: [aliceContact, holderContact])
 
@@ -2625,7 +2625,7 @@ private func holderPair() -> (Contact, Contact) {
     let holderKeys = TestKeyPair()
     let holder = Contact(
         id: UUID(), pseudonym: "holder", verifyKey: holderKeys.publicKey,
-        encKey: Data(repeating: 0x03, count: 32), verificationLevel: .veryHigh, verifiedAt: nil, addedAt: Date()
+        encKey: Data(repeating: 0x03, count: 1216), verificationLevel: .veryHigh, verifiedAt: nil, addedAt: Date()
     )
     return (aliceContact, holder)
 }

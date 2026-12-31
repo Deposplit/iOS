@@ -10,7 +10,7 @@ public enum ContactError: Error, LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .blankPseudonym: "Name must not be blank."
-        case .invalidKeySize: "Invalid key size — expected 32 bytes."
+        case .invalidKeySize: "Invalid key size for this cipher suite."
         case .veryHighRequiresInPersonScan: "Very High verification requires an in-person QR scan."
         case .contactNotFound: "Contact not found."
         case .levelRequiredOnKeyChange: "A verification level must be chosen fresh whenever a contact's keys change."

@@ -53,14 +53,7 @@ struct RelinkContactView: View {
                     )
                     .ignoresSafeArea()
                     .overlay(alignment: .bottom) {
-                        if let error = viewModel.error {
-                            Text(error)
-                                .font(.caption)
-                                .foregroundStyle(.white)
-                                .padding(8)
-                                .background(.red, in: RoundedRectangle(cornerRadius: 8))
-                                .padding()
-                        }
+                        QrScanStatus(error: viewModel.error, progress: viewModel.progress)
                     }
                 } else {
                     ContentUnavailableView("Camera unavailable",
@@ -87,9 +80,12 @@ final class RelinkContactViewModel {
     let contact: Contact
     var hasScanned = false
     var error: String?
+    var progress: QrScanProgress?
     var didFinish = false
     var pendingLevel: VerificationLevel?
 
+    private var collector = QrFrameCollector()
+    private var wasRefused = false
     private var pendingVerifyKey: Data?
     private var pendingEncKey: Data?
     private var pendingCipherSuite: CipherSuite?
@@ -104,10 +100,26 @@ final class RelinkContactViewModel {
 
     func handleScan(_ string: String) {
         guard !hasScanned else { return }
+        switch collector.accept(string) {
+        case .notAFrame:
+            error = String(localized: "Not a valid Deposplit QR code.")
+        case .collecting(let collected, let count):
+            progress = QrScanProgress(collected: collected, count: count)
+            // What was wrong with a code read in full stays on screen: that same code keeps looping.
+            if !wasRefused { error = nil }
+        case .complete(let json):
+            progress = nil
+            error = nil
+            handlePayload(json)
+            wasRefused = !hasScanned
+        }
+    }
+
+    private func handlePayload(_ json: String) {
         // No version gate: `v` stays at 1 permanently (pre-launch, never decodes an old shape —
         // see QrPayload.swift). A payload missing a required field like cipherSuite
         // already fails to decode on its own; checking `v` would add nothing.
-        guard let payload = QrPayload.decode(string) else {
+        guard let payload = QrPayload.decode(json) else {
             error = String(localized: "Not a valid Deposplit QR code.")
             return
         }

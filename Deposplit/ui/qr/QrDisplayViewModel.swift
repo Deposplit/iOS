@@ -7,7 +7,8 @@ import UIKit
 @Observable
 final class QrDisplayViewModel {
 
-    var qrImage: UIImage?
+    /// One image per frame of the looping code, in order. Empty until generated.
+    var frames: [UIImage] = []
     var pseudonym: String = ""
 
     private let auth: Identity
@@ -25,7 +26,7 @@ final class QrDisplayViewModel {
         // would scan cleanly and name an identity nobody can use. The launch gate should have
         // caught that already; this is the second lock.
         guard auth.integrity == .intact, let verifyKey = auth.verifyKey, let encKey = auth.encKey else {
-            qrImage = nil
+            frames = []
             return
         }
         let json = QrPayload.encode(
@@ -35,14 +36,16 @@ final class QrDisplayViewModel {
             cipherSuite: .current,
             relayBaseUrl: relaySettings.defaultRelayBaseURL()
         ) ?? ""
-        qrImage = makeQRImage(from: json)
+        frames = QrFrames.split(json).compactMap { makeQRImage(from: $0) }
     }
 
     private func makeQRImage(from string: String) -> UIImage? {
         let context = CIContext()
         let filter = CIFilter.qrCodeGenerator()
         filter.message = Data(string.utf8)
-        filter.correctionLevel = "M"
+        // The lowest level keeps the modules large. What a scan misses comes round again in the loop,
+        // and the sequence as a whole is checked against its hash.
+        filter.correctionLevel = "L"
         guard let output = filter.outputImage else { return nil }
         let scaled = output.transformed(by: CGAffineTransform(scaleX: 10, y: 10))
         guard let cgImage = context.createCGImage(scaled, from: scaled.extent) else { return nil }

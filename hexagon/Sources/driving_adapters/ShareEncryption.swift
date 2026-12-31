@@ -6,8 +6,8 @@ import Foundation
 ///
 /// Every box is HPKE base mode under the current `TransportSuite`: a fresh ephemeral key per box,
 /// discarded once it is sealed, so only the recipient can open it — not even the device that
-/// sealed it. Wire format: suiteTag(1) || enc(32) || ciphertext+tag(16). The box proves nothing
-/// about who sealed it; the Ed25519 signature covering it does, and is checked before every open.
+/// sealed it. Wire format: suiteTag(1) || enc(1120) || ciphertext+tag(16). The box proves nothing
+/// about who sealed it; the signature covering it does, and is checked before every open.
 public protocol ShareEncryption {
     /// Seals `plaintext` (a share, or a share being handed back) to `recipientEncKey`.
     func encrypt(_ plaintext: Data, recipientEncKey: Data) throws -> Data

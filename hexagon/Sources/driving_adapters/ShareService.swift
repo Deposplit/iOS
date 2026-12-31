@@ -185,7 +185,7 @@ public final class ShareService: ShareManagement {
 
     // MARK: - Signature helpers
 
-    /// True only if `req`'s senderSignature verifies against a known contact's Ed25519 key.
+    /// True only if `req`'s senderSignature verifies against a known contact's verify key.
     private func verifyOpen(_ req: ShareRequest) -> Bool {
         guard let contact = contactRepository.getByVerifyKey(req.senderKey) else { return false }
         let canon = PayloadCanonical.forOpen(
@@ -196,7 +196,7 @@ public final class ShareService: ShareManagement {
         return identity.verify(canon, signature: req.senderSignature, publicKey: contact.verifyKey)
     }
 
-    /// True only if `req`'s recipientSignature verifies against a known contact's Ed25519 key.
+    /// True only if `req`'s recipientSignature verifies against a known contact's verify key.
     /// Reconstructs the exact bytes the recipient signed: for a Deposit approval the recipient
     /// never supplies ciphertext (the relay returns Alice's), so that case signs over
     /// `ciphertext = nil` even though the row's own ciphertext field is populated for delivery.
@@ -865,7 +865,7 @@ public final class ShareService: ShareManagement {
         let inbox = try? await syncInbox()
         let distributed = try? await syncDistributed()
         let drainSucceeded = inbox?.everyRelayAnswered == true && distributed?.everyRelayAnswered == true
-        let newKeys = identity.generateNewKeyPair()
+        let newKeys = try identity.generateNewKeyPair()
         let contacts = contactRepository.getAll()
         var notified = 0
         for contact in contacts {
@@ -968,7 +968,7 @@ public final class ShareService: ShareManagement {
             guard let plaintext = shareRepository.getPlaintextShare(secretId: request.secretId) else {
                 throw ShareServiceError.shareNotFound
             }
-            // Re-encrypt to the requester's *current* X25519 key — looked up live, not pinned at
+            // Re-encrypt to the requester's *current* encryption key — looked up live, not pinned at
             // deposit time. This is what lets reconstruction survive a sender key rotation/
             // recovery — the core reason the holder decrypts at pickup.
             guard let requesterContact = contactRepository.getByVerifyKey(request.senderKey) else {

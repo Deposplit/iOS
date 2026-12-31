@@ -19,7 +19,7 @@ private let sharedFixture = """
       "verifiedAt": "2026-10-29T07:27:35.457Z",
       "addedAt": "2026-10-28T19:32:50.123Z",
       "relayBaseUrl": "https://relay.example.org",
-      "cipherSuite": "ed25519+x25519-v1",
+      "cipherSuite": "mldsa65+xwing-v1",
       "nickname": "Bobby",
       "revokedVerifyKeys": ["_Pz8_Pz8_Pz8_Pz8_Pz8_Pz8_Pz8_Pz8_Pz8_Pz8_Pw"],
       "keyChangedAt": "2026-10-29T08:00:00.001Z",
@@ -68,7 +68,7 @@ private func jsonObject(_ data: Data) throws -> NSDictionary {
     #expect(ms(contact.verifiedAt) == 1793258855457)
     #expect(ms(contact.addedAt) == 1793215970123)
     #expect(contact.relayBaseUrl == "https://relay.example.org")
-    #expect(contact.cipherSuite == .ed25519X25519V1)
+    #expect(contact.cipherSuite == .mlDsa65XWingV1)
     #expect(contact.nickname == "Bobby")
     #expect(contact.revokedVerifyKeys == [Data(repeating: 0xFC, count: 32)])
     #expect(ms(contact.keyChangedAt) == 1793260800001)
@@ -108,7 +108,7 @@ private func jsonObject(_ data: Data) throws -> NSDictionary {
       "verifyKey": "-_v7-_v7-_v7-_v7-_v7-_v7-_v7-_v7-_v7-_v7-_s",
       "encKey": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
       "verificationLevel": "low", "verifiedAt": null,
-      "addedAt": "2026-10-28T19:32:50.123Z", "cipherSuite": "ed25519+x25519-v1"
+      "addedAt": "2026-10-28T19:32:50.123Z", "cipherSuite": "mldsa65+xwing-v1"
     }]}
     """.utf8))
 
@@ -148,7 +148,7 @@ private func jsonObject(_ data: Data) throws -> NSDictionary {
           "verifyKey": "-_v7-_v7-_v7-_v7-_v7-_v7-_v7-_v7-_v7-_v7-_s",
           "encKey": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
           "verificationLevel": "low", "verifiedAt": null, "relayBaseUrl": "172.22.114.13:9000",
-          "addedAt": "2026-10-28T19:32:50.123Z", "cipherSuite": "ed25519+x25519-v1"
+          "addedAt": "2026-10-28T19:32:50.123Z", "cipherSuite": "mldsa65+xwing-v1"
         }]}
         """.utf8))
     }

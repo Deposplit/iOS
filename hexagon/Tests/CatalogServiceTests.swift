@@ -37,7 +37,7 @@ private final class InMemoryShareMetadataRepositoryForCatalogTest: ShareMetadata
 private func makeContact(_ name: String) -> Contact {
     Contact(
         id: UUID(), pseudonym: name,
-        verifyKey: Data(repeating: 0x01, count: 32), encKey: Data(repeating: 0x02, count: 32),
+        verifyKey: Data(repeating: 0x01, count: 1952), encKey: Data(repeating: 0x02, count: 1216),
         verificationLevel: .veryHigh, verifiedAt: Date(), addedAt: Date()
     )
 }
