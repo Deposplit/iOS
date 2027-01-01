@@ -40,15 +40,17 @@ build rather than quietly eroding the architecture.
 
 **`hexagon/Sources/`** — `driving_ports/` (`Identity`, `ContactManagement`,
 `ShareManagement`, `CatalogManagement`), `driving_adapters/` (the services implementing them,
-plus `ShareEncryption`), `driven_ports/` (ten interfaces: `IdentityStore`,
-`ContactRepository`, `ShareRepository`, `ShareMetadataRepository`, `SecretRepository`,
-`KeyConflictRepository`, `ShareRelay`, `ShareRelayResolver`,
-`RelaySettings`), `value_objects/`, and `shamir/ShamirSecretSharing.swift`.
+plus `ShareEncryption`, `CatalogCodec` and `QrFrames`), `driven_ports/` (eleven interfaces:
+`IdentityStore`, `ContactRepository`, `ContactRelinkRepository`, `ShareRepository`,
+`ShareMetadataRepository`, `SecretRepository`, `KeyConflictRepository`, `ShareRelay`,
+`ShareRelayResolver`, `RelaySettings`, `PurchaseRepository`), `value_objects/`, and
+`shamir/ShamirSecretSharing.swift`.
 
 **`Deposplit/`** — `api/` (relay client, resolver, defaults), `auth/`
 (`KeychainIdentityStore`), `contacts/` and `shares/` (JSON-file repositories), `settings/`,
-and `ui/` split by screen: `home`, `contacts`, `deposit`, `sharedetail`, `repair`, `qr`,
-`settings`, `biometric`, `reconstruction`.
+`purchases/` (StoreKit and the Premium entitlement), `background/` (the daily refresh and its
+notification), and `ui/` split by screen: `home`, `contacts`, `deposit`, `secretdetail`,
+`sharedetail`, `repair`, `qr`, `settings`, `paywall`, `biometric`, `reconstruction`.
 
 The app target uses `PBXFileSystemSynchronizedRootGroup`, so any `.swift` file placed under
 `Deposplit/` is compiled automatically — adding a file needs no `project.pbxproj` edit.
@@ -58,7 +60,7 @@ The app target uses `PBXFileSystemSynchronizedRootGroup`, so any `.swift` file p
 ```bash
 # from iOS/hexagon/ — no simulator needed, this is what CI runs
 swift build
-swift test                                  # 110 tests
+swift test                                  # 235 tests
 swift test --filter ShamirSecretSharingTests
 
 # from iOS/ — the app target
@@ -91,7 +93,9 @@ Start a relay from `deposplit.com/`:
 sbt run -Dconfig.file=conf/localhost.conf
 ```
 
-Then set the default relay in the app's **Settings** screen:
+The default relay sits behind Premium. Run the app from Xcode and buy it on the paywall: the scheme's
+`Deposplit.storekit` handles the purchase locally, so nothing is charged. Then set the default relay
+in the app's **Settings** screen:
 
 - `http://localhost:9000` on the Simulator, which shares the host Mac's network stack — no
   App Transport Security exception needed, unlike the Android emulator's `10.0.2.2` alias.
@@ -103,10 +107,17 @@ that contact's traffic — see the architecture doc on Bring Your Own Relay.
 
 ## Biometrics in the Simulator
 
-There is deliberately **no** build flag to bypass the biometric gate, unlike Android's
-`SKIP_BIOMETRIC`. The Simulator provides enrollment natively: **Features → Face ID → Enrolled**,
-then **Features → Face ID → Matching Face** to satisfy a prompt. A Simulator with no
-enrolment shows the same unavailable state a real device would.
+The Simulator provides enrolment natively: **Features → Face ID → Enrolled**, then
+**Features → Face ID → Matching Face** to satisfy a prompt. A Simulator with neither a face nor a
+passcode shows the same unavailable state a real device would.
+
+To get past the gate there, set `skipBiometric`, the counterpart of Android's `SKIP_BIOMETRIC`. It is
+a launch argument (`-skipBiometric YES`) or a user default rather than a build flag, and release
+builds leave it out:
+
+```bash
+xcrun simctl spawn booted defaults write com.deposplit.Deposplit skipBiometric -bool YES
+```
 
 ## Localisation
 
@@ -133,4 +144,8 @@ The two setups cannot run side by side, so default setup stays off in the reposi
 
 ## Licence
 
-MIT. Copyright © 2026 [Squeng AG](https://www.squeng.com).
+MIT. Copyright © 2026-2027 [Squeng AG](https://www.squeng.com).
+
+[Shamir's Secret Sharing](hexagon/Sources/shamir/ShamirSecretSharing.swift) is ported from
+[privy-io/shamir-secret-sharing](https://github.com/privy-io/shamir-secret-sharing), Copyright 2023
+Horkos, Inc., which is licensed under [Apache-2.0](LICENSES/Apache-2.0.txt).

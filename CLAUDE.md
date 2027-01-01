@@ -295,6 +295,11 @@ needs its German added there by hand, and a reworded one needs its German reword
   catalog codec.
 - Ports are `protocol`s named for the capability, not the implementation.
 - Line endings are CRLF; `core.autocrlf` handles conversion, so do not hand-convert.
+- Every source file we create or change carries the MIT licence header, worded as in the hub's and
+  Android's files: a `/* … */` comment above the imports, with the line
+  `Copyright (c) 2026-2027 Squeng AG`. Add the header where it is missing, and move an older line's
+  end year to the current one. Do it to the files being changed anyway, not as a sweep. In
+  `Package.swift`, `// swift-tools-version` has to stay the first line.
 - Do not reference work items by number in comments. Say what the code does and why.
 - Changes to shared concepts — ports, value objects, canonical byte constructions — should
   land on Android and the relay too. `PayloadCanonical` in particular is **append-only**, and
